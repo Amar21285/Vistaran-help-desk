@@ -234,6 +234,7 @@ export enum AssetStatus {
     SPARE = 'Spare',
     REPAIR = 'Repair',
     SCRAPPED = 'Scrapped',
+    SOLD = 'Sold',
 }
 
 export interface AssetTransferRecord {

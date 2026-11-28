@@ -90,17 +90,29 @@ const SystemSettings: React.FC = () => {
     const [isSyncActive, setIsSyncActive] = useState(false);
     const [lastSyncTime, setLastSyncTime] = useState<string | null>(null);
     const [hasStoredPath, setHasStoredPath] = useState(false);
+    const [syncStatusMsg, setSyncStatusMsg] = useState<string>('');
 
     useEffect(() => {
         const loadPersistedHandle = async () => {
-            const handle = await getHandleFromDB();
-            if (handle) {
-                setSyncHandle(handle);
-                setHasStoredPath(true);
-                const permission = await handle.queryPermission({ mode: 'readwrite' });
-                if (permission === 'granted') {
-                    setIsSyncActive(true);
+            try {
+                if (!('showDirectoryPicker' in window)) {
+                    setSyncStatusMsg("Note: File System Access API is not supported in this browser. Please use Chrome, Edge, or Opera on desktop.");
+                    return;
                 }
+                const handle = await getHandleFromDB();
+                if (handle) {
+                    setSyncHandle(handle);
+                    setHasStoredPath(true);
+                    const permission = await handle.queryPermission({ mode: 'readwrite' });
+                    if (permission === 'granted') {
+                        setIsSyncActive(true);
+                        performLocalWrite(handle);
+                    } else {
+                        setSyncStatusMsg("Folder access needs permission. Click 'Resume Sync' to re-grant access.");
+                    }
+                }
+            } catch (err: any) {
+                console.error("Error loading persisted folder handle:", err);
             }
         };
         loadPersistedHandle();
@@ -135,6 +147,10 @@ const SystemSettings: React.FC = () => {
 
     const handleSelectSyncFolder = async () => {
         try {
+            if (!('showDirectoryPicker' in window)) {
+                alert("File System Access API is not supported in this browser. Please use Chrome, Edge, or Opera on desktop.");
+                return;
+            }
             // @ts-ignore
             const handle = await window.showDirectoryPicker();
             setSyncHandle(handle);
@@ -143,10 +159,17 @@ const SystemSettings: React.FC = () => {
             if (success) {
                 setIsSyncActive(true);
                 setHasStoredPath(true);
+                setSyncStatusMsg('');
                 logUserAction(realUser || user, "Established Real-time Local Drive Sync.");
+                alert("Real-time Local Disk Backup enabled! Vistaran_Master_Sync.json will auto-save to this folder every 15 seconds.");
+            } else {
+                alert("Could not write file to selected folder. Please verify folder permissions.");
             }
-        } catch (err) {
-            console.error("Directory picker error:", err);
+        } catch (err: any) {
+            if (err?.name !== 'AbortError') {
+                console.error("Directory picker error:", err);
+                alert("Folder selection error: " + (err?.message || "Permission denied or cancelled."));
+            }
         }
     };
 
@@ -156,11 +179,15 @@ const SystemSettings: React.FC = () => {
             const permission = await syncHandle.requestPermission({ mode: 'readwrite' });
             if (permission === 'granted') {
                 setIsSyncActive(true);
-                performLocalWrite(syncHandle);
+                setSyncStatusMsg('');
+                await performLocalWrite(syncHandle);
+                alert("Real-time Sync resumed successfully!");
+            } else {
+                alert("Permission was not granted to write to the backup folder.");
             }
         } catch (err) {
             console.error("Failed to resume sync:", err);
-            alert("Could not access the previously selected folder. Please re-set the path.");
+            alert("Could not access the previously selected folder. Please click 'Change / Select Folder'.");
             setHasStoredPath(false);
         }
     };
@@ -358,9 +385,15 @@ const SystemSettings: React.FC = () => {
                                 </p>
                                 <p className="text-slate-400 text-sm leading-relaxed">
                                     {hasStoredPath 
-                                        ? "Aapka sync folder set hai. Website har 15 seconds mein data save karti rahegi. Agar kabhi browser se data gayab ho jaye, toh bas folder se JSON file ko 'Restore' kar lein."
+                                        ? "Aapka sync folder set hai. Website har 15 seconds mein data save karti rahegi (File: Vistaran_Master_Sync.json). Agar browser band hone ya refresh hone ke baad data sync pause ho jaye, toh 'Resume Sync' par click karke folder access allow kar dein."
                                         : "Niche diye gaye button par click karke apne computer ka koi ek folder select karein. Ye website us folder mein aapka sara data auto-save karti rahegi taaki browser delete hone par bhi aapka data safe rahe."}
                                 </p>
+                                {syncStatusMsg && (
+                                    <p className="text-amber-400 text-xs font-semibold bg-amber-500/10 p-3 rounded-xl border border-amber-500/20">
+                                        <i className="fas fa-triangle-exclamation mr-1.5"></i>
+                                        {syncStatusMsg}
+                                    </p>
+                                )}
                             </div>
                             {isSyncActive && (
                                 <div className="flex items-center gap-4 text-emerald-400 font-black uppercase text-[10px] tracking-widest bg-emerald-500/10 px-6 py-3 rounded-full w-fit border border-emerald-500/20">
@@ -369,15 +402,21 @@ const SystemSettings: React.FC = () => {
                                 </div>
                             )}
                         </div>
-                        <div className="shrink-0">
+                        <div className="shrink-0 flex flex-col gap-3">
                             {!isSyncActive ? (
                                 hasStoredPath ? (
-                                    <button onClick={handleResumeSync} className="bg-emerald-600 text-white font-black px-12 py-6 rounded-[30px] shadow-2xl hover:bg-emerald-700 active:scale-95 transition-all text-xs uppercase tracking-[0.2em] flex items-center gap-3 shadow-emerald-500/20"><i className="fas fa-play"></i> Resume Sync</button>
+                                    <>
+                                        <button onClick={handleResumeSync} className="bg-emerald-600 text-white font-black px-12 py-6 rounded-[30px] shadow-2xl hover:bg-emerald-700 active:scale-95 transition-all text-xs uppercase tracking-[0.2em] flex items-center justify-center gap-3 shadow-emerald-500/20"><i className="fas fa-play"></i> Resume Sync</button>
+                                        <button onClick={handleSelectSyncFolder} className="bg-slate-700 hover:bg-slate-600 text-white font-black px-8 py-3 rounded-2xl transition-all text-[10px] uppercase tracking-widest flex items-center justify-center gap-2 border border-slate-600"><i className="fas fa-folder-open"></i> Change Folder</button>
+                                    </>
                                 ) : (
-                                    <button onClick={handleSelectSyncFolder} className="bg-primary text-white font-black px-12 py-6 rounded-[30px] shadow-2xl hover:bg-primary-hover active:scale-95 transition-all text-xs uppercase tracking-[0.2em] flex items-center gap-3 shadow-primary/20"><i className="fas fa-folder-tree"></i> Enable Auto-Save</button>
+                                    <button onClick={handleSelectSyncFolder} className="bg-primary text-white font-black px-12 py-6 rounded-[30px] shadow-2xl hover:bg-primary-hover active:scale-95 transition-all text-xs uppercase tracking-[0.2em] flex items-center justify-center gap-3 shadow-primary/20"><i className="fas fa-folder-tree"></i> Enable Auto-Save</button>
                                 )
                             ) : (
-                                <button onClick={() => setIsSyncActive(false)} className="bg-rose-600 text-white font-black px-12 py-6 rounded-[30px] shadow-2xl hover:bg-rose-700 active:scale-95 transition-all text-xs uppercase tracking-[0.2em] flex items-center gap-3 shadow-rose-500/20"><i className="fas fa-power-off"></i> Suspend Sync</button>
+                                <>
+                                    <button onClick={() => setIsSyncActive(false)} className="bg-rose-600 text-white font-black px-12 py-6 rounded-[30px] shadow-2xl hover:bg-rose-700 active:scale-95 transition-all text-xs uppercase tracking-[0.2em] flex items-center justify-center gap-3 shadow-rose-500/20"><i className="fas fa-power-off"></i> Suspend Sync</button>
+                                    <button onClick={handleSelectSyncFolder} className="bg-slate-800 hover:bg-slate-700 text-slate-300 font-black px-8 py-3 rounded-2xl transition-all text-[10px] uppercase tracking-widest flex items-center justify-center gap-2 border border-white/10"><i className="fas fa-folder-open"></i> Change Folder</button>
+                                </>
                             )}
                         </div>
                     </div>

@@ -119,6 +119,7 @@ const InventoryManagement: React.FC<InventoryManagementProps> = ({
             inUse: inventory.filter(i => i.assetStatus === AssetStatus.IN_USE).length,
             repair: inventory.filter(i => i.assetStatus === AssetStatus.REPAIR).length,
             scrapped: inventory.filter(i => i.assetStatus === AssetStatus.SCRAPPED).length,
+            sold: inventory.filter(i => i.assetStatus === AssetStatus.SOLD).length,
         };
     }, [inventory]);
 
@@ -162,6 +163,15 @@ const InventoryManagement: React.FC<InventoryManagementProps> = ({
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 shadow-sm">
                     <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
                     Scrapped
+                </span>
+            );
+        }
+
+        if (s === AssetStatus.SOLD) {
+            return (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-wider bg-purple-50 text-purple-700 border border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800 shadow-sm">
+                    <span className="w-1.5 h-1.5 rounded-full bg-purple-500" />
+                    Sold / Disposed
                 </span>
             );
         }
@@ -908,6 +918,7 @@ const InventoryManagement: React.FC<InventoryManagementProps> = ({
                             { id: AssetStatus.IN_USE, label: 'In Use', count: statusCounts.inUse, dot: 'bg-amber-500' },
                             { id: AssetStatus.REPAIR, label: 'Under Repair', count: statusCounts.repair, dot: 'bg-red-500' },
                             { id: AssetStatus.SCRAPPED, label: 'Scrapped', count: statusCounts.scrapped, dot: 'bg-slate-400' },
+                            { id: AssetStatus.SOLD, label: 'Sold', count: statusCounts.sold, dot: 'bg-purple-500' },
                         ].map(f => {
                             const isActive = selectedStatusFilter === f.id;
                             return (
