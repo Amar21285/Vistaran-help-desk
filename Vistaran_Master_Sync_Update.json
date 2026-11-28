@@ -1,4 +1,228 @@
 {
+  "vistaran-helpdesk-notifications": [],
+  "vistaran-helpdesk-notificationSettings": {
+    "adminOnNewTicket": true,
+    "userOnNewTicket": false,
+    "userOnTicketResolved": true,
+    "adminOnTicketResolved": true,
+    "techOnTicketAssigned": true,
+    "userOnTicketStatusChanged": true,
+    "enableSMSWhatsApp": true,
+    "enableInAppNotifications": true
+  },
+  "vistaran-helpdesk-theme": [],
+  "vistaran-internet-vendors": [
+    {
+      "id": "IV-1",
+      "name": "Hoesty Telecom India Pvt Ltd (HULVHC Bhandup)",
+      "planName": "Broadband",
+      "amount": 2360,
+      "billingCycle": "Monthly",
+      "startDate": "2024-01-01",
+      "expiryDate": "2027-09-24",
+      "customerID": "00152560003853"
+    },
+    {
+      "id": "IV-2",
+      "name": "Hoesty Telecom India Pvt Ltd (HULVHC Bhandup)",
+      "planName": "Broadband",
+      "amount": 7066,
+      "billingCycle": "Monthly",
+      "startDate": "2024-01-01",
+      "expiryDate": "2027-08-24",
+      "customerID": "00152560003853"
+    },
+    {
+      "id": "IV-3",
+      "name": "Satellite Netcom Pvt. Ltd (Hiranandani)",
+      "planName": "Broadband",
+      "amount": 2000,
+      "billingCycle": "Monthly",
+      "startDate": "2024-01-01",
+      "expiryDate": "2027-09-21",
+      "customerID": "50200072382611"
+    },
+    {
+      "id": "IV-4",
+      "name": "Blue Sky Net Service (DC04)",
+      "planName": "100Mbps Static IP",
+      "amount": 9580,
+      "billingCycle": "Monthly",
+      "startDate": "2024-01-01",
+      "expiryDate": "2027-08-12",
+      "customerID": "47320200000124"
+    },
+    {
+      "id": "IV-5",
+      "name": "Antariksh Softtech Pvt. Ltd. (Romell - 010)",
+      "planName": "Static IP",
+      "amount": 35000,
+      "billingCycle": "Monthly",
+      "startDate": "2024-01-01",
+      "expiryDate": "2027-07-25",
+      "customerID": "912100000000"
+    },
+    {
+      "id": "IV-6",
+      "name": "Blue Sky Net Service (HO)",
+      "planName": "100Mbps Static IP",
+      "amount": 10500,
+      "billingCycle": "Monthly",
+      "startDate": "2024-01-01",
+      "expiryDate": "2027-06-06",
+      "customerID": "N/A"
+    },
+    {
+      "id": "IV-7",
+      "name": "Antariksh Softtech Pvt. Ltd. (Hanuman chowk 016)",
+      "planName": "Static IP",
+      "amount": 3500,
+      "billingCycle": "Monthly",
+      "startDate": "2024-01-01",
+      "expiryDate": "2027-05-27",
+      "customerID": "57500000000000"
+    },
+    {
+      "id": "IV-8",
+      "name": "Blue Sky Net Service (DC03)",
+      "planName": "100Mbps Static IP",
+      "amount": 9580,
+      "billingCycle": "Monthly",
+      "startDate": "2024-01-01",
+      "expiryDate": "2027-07-22",
+      "customerID": "47320200000000"
+    },
+    {
+      "id": "IV-9",
+      "name": "Juweriyah Networks Pvt Ltd (Civil - 020)",
+      "planName": "100Mbps Static IP",
+      "amount": 7777,
+      "billingCycle": "Monthly",
+      "startDate": "2024-01-01",
+      "expiryDate": "2027-07-23",
+      "customerID": "120000000000"
+    },
+    {
+      "id": "IV-10",
+      "name": "Genstar Net Work Solution Pvt Ltd( Kailash 017+DC )",
+      "planName": "100Mbps Static IP",
+      "amount": 9450,
+      "billingCycle": "Monthly",
+      "startDate": "2024-01-01",
+      "expiryDate": "2027-11-23",
+      "customerID": "10169465664"
+    },
+    {
+      "id": "IV-11",
+      "name": "airtel xstream fiber ( Godrej - 013)",
+      "planName": "100Mbps Static IP",
+      "amount": 1296,
+      "billingCycle": "Monthly",
+      "startDate": "2024-01-01",
+      "expiryDate": "2027-01-16",
+      "customerID": "02212976291_dsl"
+    },
+    {
+      "id": "IV-12",
+      "name": "Success Broadband Service (Sakinaka -012)",
+      "planName": "100Mbps Static IP",
+      "amount": 5900,
+      "billingCycle": "Monthly",
+      "startDate": "2024-01-01",
+      "expiryDate": "2026-12-15",
+      "customerID": "4130000000000"
+    },
+    {
+      "id": "IV-13",
+      "name": "Vijay Network Services India Pvt Ltd ( Hindustan - 008)",
+      "planName": "50Mbps Static IP",
+      "amount": 11210,
+      "billingCycle": "Monthly",
+      "startDate": "2024-01-01",
+      "expiryDate": "2027-06-14",
+      "customerID": "N/A"
+    },
+    {
+      "id": "IV-14",
+      "name": "Antariksh Softtech Pvt. Ltd. (Romell - 010)",
+      "planName": "50Mbps Static IP",
+      "amount": 5115,
+      "billingCycle": "Monthly",
+      "startDate": "2024-01-01",
+      "expiryDate": "2027-03-15",
+      "customerID": "57500001921373"
+    },
+    {
+      "id": "IV-15",
+      "name": "Antariksh Softtech Pvt. Ltd. (Veena - 006)",
+      "planName": "50Mbps Static IP",
+      "amount": 5115,
+      "billingCycle": "Monthly",
+      "startDate": "2024-01-01",
+      "expiryDate": "2027-09-03",
+      "customerID": "575000000539422"
+    },
+    {
+      "id": "IV-16",
+      "name": "Antariksh Softtech Pvt. Ltd. (Hanuman chowk 016)",
+      "planName": "50Mbps Static IP",
+      "amount": 5115,
+      "billingCycle": "Monthly",
+      "startDate": "2024-01-01",
+      "expiryDate": "2027-11-17",
+      "customerID": "57500000000000"
+    },
+    {
+      "id": "IV-17",
+      "name": "Rajesh Digital & Datacom Pvt. Ltd. (004lake home)",
+      "planName": "50Mbps Static IP",
+      "amount": 7080,
+      "billingCycle": "Monthly",
+      "startDate": "2024-01-01",
+      "expiryDate": "2027-07-23",
+      "customerID": "912000000000"
+    },
+    {
+      "id": "IV-18",
+      "name": "Satellite Netcom Pvt. Ltd. (003HIRANANDANI)",
+      "planName": "50Mbps Static IP",
+      "amount": 5120,
+      "billingCycle": "Monthly",
+      "startDate": "2024-01-01",
+      "expiryDate": "2027-07-27",
+      "customerID": "50200100000000"
+    },
+    {
+      "id": "IV-19",
+      "name": "Juweriyah Networks Pvt Ltd (Vikhroli-002)",
+      "planName": "50Mbps Static IP",
+      "amount": 9809,
+      "billingCycle": "Monthly",
+      "startDate": "2024-01-01",
+      "expiryDate": "2027-06-01",
+      "customerID": "39675082091"
+    },
+    {
+      "id": "IV-20",
+      "name": "Microscan Internet PVT.LTD (Bhandup -001(W))",
+      "planName": "50Mbps Static IP",
+      "amount": 4241,
+      "billingCycle": "Monthly",
+      "startDate": "2024-01-01",
+      "expiryDate": "2027-01-03",
+      "customerID": "9240000000000000"
+    },
+    {
+      "id": "IV-21",
+      "name": "Hathway Cable and Datacom Ltd (Tambe Nagar 009)",
+      "planName": "100Mbps Static IP",
+      "amount": 9425,
+      "billingCycle": "Monthly",
+      "startDate": "2024-01-01",
+      "expiryDate": "2027-06-20",
+      "customerID": "1348072583"
+    }
+  ],
   "vistaran-helpdesk-users": [
     {
       "id": "USR001",
@@ -26732,482 +26956,6 @@
       "action": "Registered 1 units of 55UT801C0LA with distributed logistics.",
       "timestamp": "2026-02-27T13:57:19.567Z",
       "ip": "127.0.0.1"
-    }
-  ],
-  "vistaran-helpdesk-notifications": [],
-  "vistaran-helpdesk-notification-settings": {
-    "adminOnNewTicket": true,
-    "userOnNewTicket": true,
-    "userOnTicketResolved": true,
-    "adminOnTicketResolved": true,
-    "techOnTicketAssigned": true,
-    "userOnTicketStatusChanged": true,
-    "enableSMSWhatsApp": true,
-    "enableInAppNotifications": true
-  },
-  "vistaran-helpdesk-theme": [],
-  "vistaran-helpdesk-invoices": [
-    {
-      "id": "TXI-2026-0001",
-      "dateIssued": "2026-03-24T10:02:22.992Z",
-      "issuedByUserId": "USR001",
-      "vendorId": "VEN1769175766111",
-      "items": [
-        {
-          "id": "INV-ITEM-1774346537800-0",
-          "description": "Test Component 1 - Industrial Grade",
-          "quantity": 4,
-          "unit": "Nos",
-          "rate": 2551,
-          "gstRate": 18,
-          "hsn": "8471"
-        },
-        {
-          "id": "INV-ITEM-1774346537800-1",
-          "description": "Test Component 2 - Industrial Grade",
-          "quantity": 5,
-          "unit": "Nos",
-          "rate": 3649,
-          "gstRate": 18,
-          "hsn": "8471"
-        },
-        {
-          "id": "INV-ITEM-1774346537800-2",
-          "description": "Test Component 3 - Industrial Grade",
-          "quantity": 1,
-          "unit": "Nos",
-          "rate": 1194,
-          "gstRate": 18,
-          "hsn": "8471"
-        },
-        {
-          "id": "INV-ITEM-1774346537800-3",
-          "description": "Test Component 4 - Industrial Grade",
-          "quantity": 5,
-          "unit": "Nos",
-          "rate": 4809,
-          "gstRate": 18,
-          "hsn": "8471"
-        },
-        {
-          "id": "INV-ITEM-1774346537800-4",
-          "description": "Test Component 5 - Industrial Grade",
-          "quantity": 4,
-          "unit": "Nos",
-          "rate": 3317,
-          "gstRate": 18,
-          "hsn": "8471"
-        },
-        {
-          "id": "INV-ITEM-1774346537800-5",
-          "description": "Test Component 6 - Industrial Grade",
-          "quantity": 1,
-          "unit": "Nos",
-          "rate": 4951,
-          "gstRate": 18,
-          "hsn": "8471"
-        },
-        {
-          "id": "INV-ITEM-1774346537800-6",
-          "description": "Test Component 7 - Industrial Grade",
-          "quantity": 2,
-          "unit": "Nos",
-          "rate": 4566,
-          "gstRate": 18,
-          "hsn": "8471"
-        },
-        {
-          "id": "INV-ITEM-1774346537800-7",
-          "description": "Test Component 8 - Industrial Grade",
-          "quantity": 5,
-          "unit": "Nos",
-          "rate": 4925,
-          "gstRate": 18,
-          "hsn": "8471"
-        },
-        {
-          "id": "INV-ITEM-1774346537800-8",
-          "description": "Test Component 9 - Industrial Grade",
-          "quantity": 1,
-          "unit": "Nos",
-          "rate": 5317,
-          "gstRate": 18,
-          "hsn": "8471"
-        },
-        {
-          "id": "INV-ITEM-1774346537800-9",
-          "description": "Test Component 10 - Industrial Grade",
-          "quantity": 2,
-          "unit": "Nos",
-          "rate": 3386,
-          "gstRate": 18,
-          "hsn": "8471"
-        },
-        {
-          "id": "INV-ITEM-1774346537800-10",
-          "description": "Test Component 11 - Industrial Grade",
-          "quantity": 4,
-          "unit": "Nos",
-          "rate": 981,
-          "gstRate": 18,
-          "hsn": "8471"
-        },
-        {
-          "id": "INV-ITEM-1774346537800-11",
-          "description": "Test Component 12 - Industrial Grade",
-          "quantity": 1,
-          "unit": "Nos",
-          "rate": 3001,
-          "gstRate": 18,
-          "hsn": "8471"
-        },
-        {
-          "id": "INV-ITEM-1774346537800-12",
-          "description": "Test Component 13 - Industrial Grade",
-          "quantity": 5,
-          "unit": "Nos",
-          "rate": 4394,
-          "gstRate": 18,
-          "hsn": "8471"
-        },
-        {
-          "id": "INV-ITEM-1774346537800-13",
-          "description": "Test Component 14 - Industrial Grade",
-          "quantity": 4,
-          "unit": "Nos",
-          "rate": 4696,
-          "gstRate": 18,
-          "hsn": "8471"
-        },
-        {
-          "id": "INV-ITEM-1774346537800-14",
-          "description": "Test Component 15 - Industrial Grade",
-          "quantity": 3,
-          "unit": "Nos",
-          "rate": 1066,
-          "gstRate": 18,
-          "hsn": "8471"
-        },
-        {
-          "id": "INV-ITEM-1774346537800-15",
-          "description": "Test Component 16 - Industrial Grade",
-          "quantity": 3,
-          "unit": "Nos",
-          "rate": 3911,
-          "gstRate": 18,
-          "hsn": "8471"
-        },
-        {
-          "id": "INV-ITEM-1774346537800-16",
-          "description": "Test Component 17 - Industrial Grade",
-          "quantity": 3,
-          "unit": "Nos",
-          "rate": 5257,
-          "gstRate": 18,
-          "hsn": "8471"
-        },
-        {
-          "id": "INV-ITEM-1774346537800-17",
-          "description": "Test Component 18 - Industrial Grade",
-          "quantity": 4,
-          "unit": "Nos",
-          "rate": 4026,
-          "gstRate": 18,
-          "hsn": "8471"
-        },
-        {
-          "id": "INV-ITEM-1774346537800-18",
-          "description": "Test Component 19 - Industrial Grade",
-          "quantity": 2,
-          "unit": "Nos",
-          "rate": 1461,
-          "gstRate": 18,
-          "hsn": "8471"
-        },
-        {
-          "id": "INV-ITEM-1774346537800-19",
-          "description": "Test Component 20 - Industrial Grade",
-          "quantity": 2,
-          "unit": "Nos",
-          "rate": 4061,
-          "gstRate": 18,
-          "hsn": "8471"
-        },
-        {
-          "id": "INV-ITEM-1774346537800-20",
-          "description": "Test Component 21 - Industrial Grade",
-          "quantity": 5,
-          "unit": "Nos",
-          "rate": 3306,
-          "gstRate": 18,
-          "hsn": "8471"
-        },
-        {
-          "id": "INV-ITEM-1774346537800-21",
-          "description": "Test Component 22 - Industrial Grade",
-          "quantity": 5,
-          "unit": "Nos",
-          "rate": 4448,
-          "gstRate": 18,
-          "hsn": "8471"
-        },
-        {
-          "id": "INV-ITEM-1774346537800-22",
-          "description": "Test Component 23 - Industrial Grade",
-          "quantity": 2,
-          "unit": "Nos",
-          "rate": 4052,
-          "gstRate": 18,
-          "hsn": "8471"
-        },
-        {
-          "id": "INV-ITEM-1774346537800-23",
-          "description": "Test Component 24 - Industrial Grade",
-          "quantity": 2,
-          "unit": "Nos",
-          "rate": 4759,
-          "gstRate": 18,
-          "hsn": "8471"
-        },
-        {
-          "id": "INV-ITEM-1774346537800-24",
-          "description": "Test Component 25 - Industrial Grade",
-          "quantity": 5,
-          "unit": "Nos",
-          "rate": 3743,
-          "gstRate": 18,
-          "hsn": "8471"
-        }
-      ],
-      "dueDate": "2026-03-31",
-      "paymentMode": "UPI",
-      "departmentName": "",
-      "ticketId": "",
-      "engineerName": "",
-      "purpose": "Non-Returnable",
-      "notes": ""
-    }
-  ],
-  "vistaran-internet-vendors": [
-    {
-      "id": "IV-1",
-      "name": "Hoesty Telecom India Pvt Ltd (HULVHC Bhandup)",
-      "planName": "Broadband",
-      "amount": 2360,
-      "billingCycle": "Monthly",
-      "startDate": "2024-01-01",
-      "expiryDate": "2027-09-24",
-      "customerID": "00152560003853"
-    },
-    {
-      "id": "IV-2",
-      "name": "Hoesty Telecom India Pvt Ltd (HULVHC Bhandup)",
-      "planName": "Broadband",
-      "amount": 7066,
-      "billingCycle": "Monthly",
-      "startDate": "2024-01-01",
-      "expiryDate": "2027-08-24",
-      "customerID": "00152560003853"
-    },
-    {
-      "id": "IV-3",
-      "name": "Satellite Netcom Pvt. Ltd (Hiranandani)",
-      "planName": "Broadband",
-      "amount": 2000,
-      "billingCycle": "Monthly",
-      "startDate": "2024-01-01",
-      "expiryDate": "2027-09-21",
-      "customerID": "50200072382611"
-    },
-    {
-      "id": "IV-4",
-      "name": "Blue Sky Net Service (DC04)",
-      "planName": "100Mbps Static IP",
-      "amount": 9580,
-      "billingCycle": "Monthly",
-      "startDate": "2024-01-01",
-      "expiryDate": "2027-08-12",
-      "customerID": "47320200000124"
-    },
-    {
-      "id": "IV-5",
-      "name": "Antariksh Softtech Pvt. Ltd. (Romell - 010)",
-      "planName": "Static IP",
-      "amount": 35000,
-      "billingCycle": "Monthly",
-      "startDate": "2024-01-01",
-      "expiryDate": "2027-07-25",
-      "customerID": "912100000000"
-    },
-    {
-      "id": "IV-6",
-      "name": "Blue Sky Net Service (HO)",
-      "planName": "100Mbps Static IP",
-      "amount": 10500,
-      "billingCycle": "Monthly",
-      "startDate": "2024-01-01",
-      "expiryDate": "2027-06-06",
-      "customerID": "N/A"
-    },
-    {
-      "id": "IV-7",
-      "name": "Antariksh Softtech Pvt. Ltd. (Hanuman chowk 016)",
-      "planName": "Static IP",
-      "amount": 3500,
-      "billingCycle": "Monthly",
-      "startDate": "2024-01-01",
-      "expiryDate": "2027-05-27",
-      "customerID": "57500000000000"
-    },
-    {
-      "id": "IV-8",
-      "name": "Blue Sky Net Service (DC03)",
-      "planName": "100Mbps Static IP",
-      "amount": 9580,
-      "billingCycle": "Monthly",
-      "startDate": "2024-01-01",
-      "expiryDate": "2027-07-22",
-      "customerID": "47320200000000"
-    },
-    {
-      "id": "IV-9",
-      "name": "Juweriyah Networks Pvt Ltd (Civil - 020)",
-      "planName": "100Mbps Static IP",
-      "amount": 7777,
-      "billingCycle": "Monthly",
-      "startDate": "2024-01-01",
-      "expiryDate": "2027-07-23",
-      "customerID": "120000000000"
-    },
-    {
-      "id": "IV-10",
-      "name": "Genstar Net Work Solution Pvt Ltd( Kailash 017+DC )",
-      "planName": "100Mbps Static IP",
-      "amount": 7950,
-      "billingCycle": "Monthly",
-      "startDate": "2024-01-01",
-      "expiryDate": "2026-11-21",
-      "customerID": "10169465664"
-    },
-    {
-      "id": "IV-11",
-      "name": "Genstar Net Work Solution Pvt Ltd (Tagore Nagar 014)",
-      "planName": "100Mbps Static IP",
-      "amount": 11210,
-      "billingCycle": "Monthly",
-      "startDate": "2024-01-01",
-      "expiryDate": "2026-11-08",
-      "customerID": "10169465664"
-    },
-    {
-      "id": "IV-12",
-      "name": "airtel xstream fiber ( Godrej - 013)",
-      "planName": "100Mbps Static IP",
-      "amount": 1296,
-      "billingCycle": "Monthly",
-      "startDate": "2024-01-01",
-      "expiryDate": "2027-01-16",
-      "customerID": "02212976291_dsl"
-    },
-    {
-      "id": "IV-13",
-      "name": "Success Broadband Service (Sakinaka -012)",
-      "planName": "100Mbps Static IP",
-      "amount": 5900,
-      "billingCycle": "Monthly",
-      "startDate": "2024-01-01",
-      "expiryDate": "2026-12-15",
-      "customerID": "4130000000000"
-    },
-    {
-      "id": "IV-14",
-      "name": "Vijay Network Services India Pvt Ltd ( Hindustan - 008)",
-      "planName": "50Mbps Static IP",
-      "amount": 11210,
-      "billingCycle": "Monthly",
-      "startDate": "2024-01-01",
-      "expiryDate": "2027-06-14",
-      "customerID": "N/A"
-    },
-    {
-      "id": "IV-15",
-      "name": "Antariksh Softtech Pvt. Ltd. (Romell - 010)",
-      "planName": "50Mbps Static IP",
-      "amount": 5115,
-      "billingCycle": "Monthly",
-      "startDate": "2024-01-01",
-      "expiryDate": "2027-03-15",
-      "customerID": "57500001921373"
-    },
-    {
-      "id": "IV-16",
-      "name": "Antariksh Softtech Pvt. Ltd. (Veena - 006)",
-      "planName": "50Mbps Static IP",
-      "amount": 5115,
-      "billingCycle": "Monthly",
-      "startDate": "2024-01-01",
-      "expiryDate": "2027-09-03",
-      "customerID": "575000000539422"
-    },
-    {
-      "id": "IV-17",
-      "name": "Antariksh Softtech Pvt. Ltd. (Hanuman chowk 016)",
-      "planName": "50Mbps Static IP",
-      "amount": 8615,
-      "billingCycle": "Monthly",
-      "startDate": "2024-01-01",
-      "expiryDate": "2026-11-17",
-      "customerID": "57500000000000"
-    },
-    {
-      "id": "IV-18",
-      "name": "Rajesh Digital & Datacom Pvt. Ltd. (004lake home)",
-      "planName": "50Mbps Static IP",
-      "amount": 7080,
-      "billingCycle": "Monthly",
-      "startDate": "2024-01-01",
-      "expiryDate": "2027-07-23",
-      "customerID": "912000000000"
-    },
-    {
-      "id": "IV-19",
-      "name": "Satellite Netcom Pvt. Ltd. (003HIRANANDANI)",
-      "planName": "50Mbps Static IP",
-      "amount": 5120,
-      "billingCycle": "Monthly",
-      "startDate": "2024-01-01",
-      "expiryDate": "2027-07-27",
-      "customerID": "50200100000000"
-    },
-    {
-      "id": "IV-20",
-      "name": "Juweriyah Networks Pvt Ltd (Vikhroli-002)",
-      "planName": "50Mbps Static IP",
-      "amount": 9809,
-      "billingCycle": "Monthly",
-      "startDate": "2024-01-01",
-      "expiryDate": "2027-06-01",
-      "customerID": "39675082091"
-    },
-    {
-      "id": "IV-21",
-      "name": "Microscan Internet PVT.LTD (Bhandup -001(W))",
-      "planName": "50Mbps Static IP",
-      "amount": 4241,
-      "billingCycle": "Monthly",
-      "startDate": "2024-01-01",
-      "expiryDate": "2027-01-03",
-      "customerID": "9240000000000000"
-    },
-    {
-      "id": "IV-22",
-      "name": "Hathway Cable and Datacom Ltd (Tambe Nagar 009)",
-      "planName": "100Mbps Static IP",
-      "amount": 9425,
-      "billingCycle": "Monthly",
-      "startDate": "2024-01-01",
-      "expiryDate": "2027-06-20",
-      "customerID": "1348072583"
     }
   ]
 }

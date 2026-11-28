@@ -93,24 +93,14 @@
     "id": "IV-10",
     "name": "Genstar Net Work Solution Pvt Ltd( Kailash 017+DC )",
     "planName": "100Mbps Static IP",
-    "amount": 7950,
+    "amount": 9450,
     "billingCycle": "Monthly",
     "startDate": "2024-01-01",
-    "expiryDate": "2026-11-21",
+    "expiryDate": "2027-11-23",
     "customerID": "10169465664"
   },
   {
     "id": "IV-11",
-    "name": "Genstar Net Work Solution Pvt Ltd (Tagore Nagar 014)",
-    "planName": "100Mbps Static IP",
-    "amount": 11210,
-    "billingCycle": "Monthly",
-    "startDate": "2024-01-01",
-    "expiryDate": "2026-11-08",
-    "customerID": "10169465664"
-  },
-  {
-    "id": "IV-12",
     "name": "airtel xstream fiber ( Godrej - 013)",
     "planName": "100Mbps Static IP",
     "amount": 1296,
@@ -120,7 +110,7 @@
     "customerID": "02212976291_dsl"
   },
   {
-    "id": "IV-13",
+    "id": "IV-12",
     "name": "Success Broadband Service (Sakinaka -012)",
     "planName": "100Mbps Static IP",
     "amount": 5900,
@@ -130,7 +120,7 @@
     "customerID": "4130000000000"
   },
   {
-    "id": "IV-14",
+    "id": "IV-13",
     "name": "Vijay Network Services India Pvt Ltd ( Hindustan - 008)",
     "planName": "50Mbps Static IP",
     "amount": 11210,
@@ -140,7 +130,7 @@
     "customerID": "N/A"
   },
   {
-    "id": "IV-15",
+    "id": "IV-14",
     "name": "Antariksh Softtech Pvt. Ltd. (Romell - 010)",
     "planName": "50Mbps Static IP",
     "amount": 5115,
@@ -150,7 +140,7 @@
     "customerID": "57500001921373"
   },
   {
-    "id": "IV-16",
+    "id": "IV-15",
     "name": "Antariksh Softtech Pvt. Ltd. (Veena - 006)",
     "planName": "50Mbps Static IP",
     "amount": 5115,
@@ -160,17 +150,17 @@
     "customerID": "575000000539422"
   },
   {
-    "id": "IV-17",
+    "id": "IV-16",
     "name": "Antariksh Softtech Pvt. Ltd. (Hanuman chowk 016)",
     "planName": "50Mbps Static IP",
-    "amount": 8615,
+    "amount": 5115,
     "billingCycle": "Monthly",
     "startDate": "2024-01-01",
-    "expiryDate": "2026-11-17",
+    "expiryDate": "2027-11-17",
     "customerID": "57500000000000"
   },
   {
-    "id": "IV-18",
+    "id": "IV-17",
     "name": "Rajesh Digital & Datacom Pvt. Ltd. (004lake home)",
     "planName": "50Mbps Static IP",
     "amount": 7080,
@@ -180,7 +170,7 @@
     "customerID": "912000000000"
   },
   {
-    "id": "IV-19",
+    "id": "IV-18",
     "name": "Satellite Netcom Pvt. Ltd. (003HIRANANDANI)",
     "planName": "50Mbps Static IP",
     "amount": 5120,
@@ -190,7 +180,7 @@
     "customerID": "50200100000000"
   },
   {
-    "id": "IV-20",
+    "id": "IV-19",
     "name": "Juweriyah Networks Pvt Ltd (Vikhroli-002)",
     "planName": "50Mbps Static IP",
     "amount": 9809,
@@ -200,7 +190,7 @@
     "customerID": "39675082091"
   },
   {
-    "id": "IV-21",
+    "id": "IV-20",
     "name": "Microscan Internet PVT.LTD (Bhandup -001(W))",
     "planName": "50Mbps Static IP",
     "amount": 4241,
@@ -210,7 +200,7 @@
     "customerID": "9240000000000000"
   },
   {
-    "id": "IV-22",
+    "id": "IV-21",
     "name": "Hathway Cable and Datacom Ltd (Tambe Nagar 009)",
     "planName": "100Mbps Static IP",
     "amount": 9425,
