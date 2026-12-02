@@ -1,6 +1,6 @@
 
 import React, { useState, useMemo } from 'react';
-import { User, Role, Technician, AttendanceStatus, Ticket, TicketStatus, InventoryItem, ReceivingChallan, Invoice, Vendor, PurchaseOrder, PurchaseOrderStatus, InternetVendor, AttendanceRecord, ReimbursementRequest } from '../types';
+import { User, Role, Technician, AttendanceStatus, Ticket, TicketStatus, InventoryItem, ReceivingChallan, Invoice, Vendor, PurchaseOrder, PurchaseOrderStatus, InternetVendor, AttendanceRecord, ReimbursementRequest, AssetStatus } from '../types';
 import { jsPDF } from 'jspdf';
 import { getBranchOptions, getItemBranchLocation, matchesBranchFilter, sanitizeFilenamePart } from '../utils/branchUtils';
 
@@ -128,6 +128,7 @@ const Reports: React.FC<ReportsProps> = ({
     };
     const [deptFilter, setDeptFilter] = useState('all');
     const [branchFilter, setBranchFilter] = useState('all');
+    const [assetStatusFilter, setAssetStatusFilter] = useState('all');
 
     const branchOptions = useMemo(() => getBranchOptions(inventory), [inventory]);
     const selectedBranchLabel = useMemo(() => {
@@ -181,9 +182,20 @@ const Reports: React.FC<ReportsProps> = ({
                 i.category.toLowerCase() === deptFilter.toLowerCase() ||
                 i.assignedToDept === deptFilter;
             const matchesBranch = matchesBranchFilter(i, branchFilter);
-            return matchesDept && matchesBranch;
+            const currentStatus = i.assetStatus || AssetStatus.SPARE;
+            const matchesStatus = assetStatusFilter === 'all' || currentStatus === assetStatusFilter;
+            return matchesDept && matchesBranch && matchesStatus;
         });
-    }, [inventory, deptFilter, branchFilter]);
+    }, [inventory, deptFilter, branchFilter, assetStatusFilter]);
+
+    const filteredSoldValue = useMemo(() => {
+        return filteredInventory.reduce((acc, i) => {
+            if (i.assetStatus === AssetStatus.SOLD && i.salePrice !== undefined) {
+                return acc + (Number(i.salePrice) || 0);
+            }
+            return acc;
+        }, 0);
+    }, [filteredInventory]);
 
     const filteredLowStock = useMemo(() => {
         return inventory.filter(i =>
@@ -219,7 +231,14 @@ const Reports: React.FC<ReportsProps> = ({
     const currentMetrics = useMemo(() => {
         switch(activeTab) {
             case 'tickets': return { total: filteredTickets.length, label: 'Tickets', secondary: filteredTickets.filter(t => t.status === TicketStatus.RESOLVED).length, sLabel: 'Resolved' };
-            case 'inventory': return { total: filteredInventory.length, label: 'Assets', secondary: filteredInventory.reduce((acc, i) => acc + (Number(i.quantity) || 0), 0), sLabel: 'Total Units' };
+            case 'inventory': return {
+                total: filteredInventory.length,
+                label: 'Assets',
+                secondary: filteredInventory.reduce((acc, i) => acc + (Number(i.quantity) || 0), 0),
+                sLabel: 'Total Units',
+                additional: filteredSoldValue > 0 ? `₹${filteredSoldValue.toLocaleString('en-IN')}` : undefined,
+                aLabel: 'Total Sale Value'
+            };
             case 'lowStock': return { total: filteredLowStock.length, label: 'Critical', secondary: filteredInventory.length, sLabel: 'SKU Count' };
             case 'vendors': return { total: vendors.length, label: 'Entities', secondary: vendors.filter(v => !!v.gstin).length, sLabel: 'GST Registered' };
             case 'attendance': return { total: filteredAttendance.length, label: 'Punches', secondary: filteredAttendance.filter(r => r.status === AttendanceStatus.PRESENT).length, sLabel: 'Present' };
@@ -257,7 +276,7 @@ const Reports: React.FC<ReportsProps> = ({
                         'Screen Size', 'Resolution', 'Refresh Rate', 'Ports', 'Technology', 'Color Type', 
                         'Duplex', 'Capacity', 'Battery', 'Backup Time', 'Lens Type', 'Port Count', 'Speed', 'Managed',
                         'Purchase Date', 'Purchase Cost', 'Warranty Start', 'Warranty End', 'AMC Active', 
-                        'Location', 'Min Stock', 'Unit', 'Asset Status', 'Assigned To', 'Assigned Dept', 'Allocation Date'
+                        'Location', 'Min Stock', 'Unit', 'Asset Status', 'Sale Price (INR)', 'Sale Date', 'Sold To', 'Sale Remarks', 'Assigned To', 'Assigned Dept', 'Allocation Date'
                     );
                     rows = filteredInventory.map((i, idx) => {
                         const custodian = users.find(u => u.id === i.assignedToUserId);
@@ -267,7 +286,7 @@ const Reports: React.FC<ReportsProps> = ({
                             i.name, 
                             `${i.quantity} ${i.unit || 'Nos'}`, 
                             i.lastUpdated.split('T')[0], 
-                            i.assetStatus,
+                            i.assetStatus || 'Spare',
                             i.category,
                             i.brand || 'N/A',
                             i.serialNumber || 'N/A',
@@ -299,6 +318,10 @@ const Reports: React.FC<ReportsProps> = ({
                             i.minStock || 0,
                             i.unit || 'pcs',
                             i.assetStatus || 'Spare',
+                            i.salePrice !== undefined ? i.salePrice : '',
+                            i.saleDate || '',
+                            i.soldTo || '',
+                            i.saleRemarks || '',
                             custodian?.name || 'N/A',
                             i.assignedToDept || 'N/A',
                             i.allocationDate || 'N/A'
@@ -494,7 +517,9 @@ const Reports: React.FC<ReportsProps> = ({
                             `${i.quantity} ${i.unit || 'Nos'}`,
                             `${i.serialNumber || i.imei || 'N/A'}`, 
                             `${i.ram || '-'}/${i.storage || '-'}/${i.processor || '-'}`, 
-                            i.assetStatus || 'Spare'
+                            i.assetStatus === AssetStatus.SOLD && i.salePrice !== undefined
+                                ? `Sold (Rs.${Number(i.salePrice).toLocaleString('en-IN')})`
+                                : (i.assetStatus || 'Spare')
                         ]);
                         break;
                     case 'lowStock':
@@ -546,6 +571,21 @@ const Reports: React.FC<ReportsProps> = ({
                     });
                     currentY += 10;
                 });
+
+                if (activeTab === 'inventory' && filteredSoldValue > 0) {
+                    if (currentY + 18 > pageHeight - 20) {
+                        pdf.addPage();
+                        pageNum++;
+                        drawHeader(pageNum);
+                        currentY = 55;
+                    }
+                    pdf.setFillColor(245, 243, 255);
+                    pdf.rect(margin, currentY + 4, pageWidth - (margin * 2), 11, 'F');
+                    pdf.setTextColor(109, 40, 217);
+                    pdf.setFontSize(9);
+                    pdf.setFont('helvetica', 'bold');
+                    pdf.text(`TOTAL SOLD ASSETS REVENUE: Rs. ${filteredSoldValue.toLocaleString('en-IN')}`, margin + 5, currentY + 11.5);
+                }
             }
 
             pdf.save(`Vistaran_Master_Ledger_${activeTab}${branchFileSuffix}_${new Date().toISOString().split('T')[0]}.pdf`);
@@ -653,6 +693,21 @@ const Reports: React.FC<ReportsProps> = ({
                                 Active: {selectedBranchLabel}
                             </p>
                         )}
+                        {activeTab === 'inventory' && (
+                            <div className="mt-3">
+                                <label className="text-[9px] font-black uppercase text-slate-400 block mb-1.5 tracking-widest px-1">Asset Status Filter</label>
+                                <select
+                                    value={assetStatusFilter}
+                                    onChange={e => setAssetStatusFilter(e.target.value)}
+                                    className="w-full p-3 border-2 border-slate-100 dark:border-slate-700 rounded-2xl dark:bg-slate-900 font-bold text-xs focus:ring-4 focus:ring-primary/10 outline-none transition-all shadow-inner"
+                                >
+                                    <option value="all">All Asset Statuses</option>
+                                    {Object.values(AssetStatus).map(s => (
+                                        <option key={s} value={s}>{s}</option>
+                                    ))}
+                                </select>
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>
@@ -671,10 +726,10 @@ const Reports: React.FC<ReportsProps> = ({
                     colorClass="text-emerald-500" 
                 />
                 <MetricCard 
-                    title={activeTab === 'automation' ? 'Critical Assets' : "Compliance Score"} 
-                    value={activeTab === 'automation' ? (currentMetrics as any).additional : "100%"} 
-                    iconClass={activeTab === 'automation' ? 'fas fa-box-warning' : 'fas fa-shield-check'} 
-                    colorClass={activeTab === 'automation' ? 'text-rose-500' : 'text-indigo-500'} 
+                    title={activeTab === 'automation' ? 'Critical Assets' : (activeTab === 'inventory' && (currentMetrics as any).additional ? (currentMetrics as any).aLabel : "Compliance Score")} 
+                    value={activeTab === 'automation' ? (currentMetrics as any).additional : (activeTab === 'inventory' && (currentMetrics as any).additional ? (currentMetrics as any).additional : "100%")} 
+                    iconClass={activeTab === 'automation' ? 'fas fa-box-warning' : (activeTab === 'inventory' && (currentMetrics as any).additional ? 'fas fa-indian-rupee-sign' : 'fas fa-shield-check')} 
+                    colorClass={activeTab === 'automation' ? 'text-rose-500' : (activeTab === 'inventory' && (currentMetrics as any).additional ? 'text-purple-600' : 'text-indigo-500')} 
                 />
                 <MetricCard 
                     title={activeTab === 'automation' ? 'Execution History' : "Time Window"} 
@@ -761,11 +816,22 @@ const Reports: React.FC<ReportsProps> = ({
                                                 {dateStamp}
                                             </td>
                                             <td className="px-6 py-4 text-right">
-                                                <span className={`px-3 py-1 rounded-full text-[8px] font-black uppercase tracking-widest ${
-                                                    ['Resolved', 'Paid', 'Present', 'Fulfilled', 'Active', 'In Use'].includes(status) ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-100 dark:bg-slate-700 text-slate-500'
-                                                }`}>
-                                                    {status}
-                                                </span>
+                                                <div className="flex flex-col items-end gap-1">
+                                                    <span className={`px-3 py-1 rounded-full text-[8px] font-black uppercase tracking-widest ${
+                                                        ['Resolved', 'Paid', 'Present', 'Fulfilled', 'Active', 'In Use'].includes(status)
+                                                            ? 'bg-emerald-100 text-emerald-600'
+                                                            : status === AssetStatus.SOLD
+                                                                ? 'bg-purple-100 text-purple-700'
+                                                                : 'bg-slate-100 dark:bg-slate-700 text-slate-500'
+                                                    }`}>
+                                                        {status}
+                                                    </span>
+                                                    {status === AssetStatus.SOLD && r.salePrice !== undefined && (
+                                                        <span className="text-[10px] font-black text-purple-600 dark:text-purple-300">
+                                                            ₹{Number(r.salePrice).toLocaleString('en-IN')}
+                                                        </span>
+                                                    )}
+                                                </div>
                                             </td>
                                         </tr>
                                     );

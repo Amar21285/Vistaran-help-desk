@@ -58,6 +58,7 @@ const InventoryManagement: React.FC<InventoryManagementProps> = ({
     const [selectedStatusFilter, setSelectedStatusFilter] = useState<string>('all');
     const [selectedBranchFilter, setSelectedBranchFilter] = useState<string>('all');
     const [selectedAssetIds, setSelectedAssetIds] = useState<string[]>([]);
+    const [formAssetStatus, setFormAssetStatus] = useState<AssetStatus>(AssetStatus.SPARE);
     const isAdmin = user?.role === Role.ADMIN || realUser?.role === Role.ADMIN;
     
     const [isItemModalOpen, setIsItemModalOpen] = useState(false);
@@ -274,6 +275,15 @@ const InventoryManagement: React.FC<InventoryManagementProps> = ({
         });
     }, [branchScopedInventory, globalFilter, vendors, selectedCategoryFilter, selectedStatusFilter]);
 
+    const filteredSoldRevenue = useMemo(() => {
+        return filteredInventory.reduce((sum, i) => {
+            if (i.assetStatus === AssetStatus.SOLD && i.salePrice !== undefined) {
+                return sum + (Number(i.salePrice) || 0);
+            }
+            return sum;
+        }, 0);
+    }, [filteredInventory]);
+
     const handleSaveVendor = (v: Vendor) => {
         if (editingVendor) {
             setVendors(prev => prev.map(old => old.id === v.id ? v : old));
@@ -311,7 +321,7 @@ const InventoryManagement: React.FC<InventoryManagementProps> = ({
                 // 2. Technical Configuration
                 "TECH: RAM", "TECH: Storage", "TECH: Processor", "TECH: OS", "TECH: Screen Size", "TECH: Resolution", "TECH: Refresh Rate", "TECH: Ports", "TECH: Technology", "TECH: Color Type", "TECH: Duplex", "TECH: Capacity", "TECH: Battery", "TECH: Backup Time", "TECH: Lens Type", "TECH: Port Count", "TECH: Speed", "TECH: Managed",
                 // 3. Procurement & Distribution
-                "PROCURE: Vendor", "PROCURE: Purchase Date", "PROCURE: Purchase Cost", "PROCURE: Warranty Start", "PROCURE: Warranty End", "PROCURE: AMC Active", "LOGISTICS: Current Location", "LOGISTICS: Asset Status", "LOGISTICS: Assigned To Staff", "LOGISTICS: Assigned Department", "LOGISTICS: Allocation Date"
+                "PROCURE: Vendor", "PROCURE: Purchase Date", "PROCURE: Purchase Cost", "PROCURE: Warranty Start", "PROCURE: Warranty End", "PROCURE: AMC Active", "LOGISTICS: Current Location", "LOGISTICS: Asset Status", "LOGISTICS: Sale Price (INR)", "LOGISTICS: Sale Date", "LOGISTICS: Sold To (Buyer)", "LOGISTICS: Sale Remarks", "LOGISTICS: Assigned To Staff", "LOGISTICS: Assigned Department", "LOGISTICS: Allocation Date"
             ];
             rows = filteredInventory.map(i => {
                 const vendor = vendors.find(v => v.id === i.vendorId);
@@ -322,7 +332,7 @@ const InventoryManagement: React.FC<InventoryManagementProps> = ({
                     // Technical
                     i.ram || '', i.storage || '', i.processor || '', i.os || '', i.screenSize || '', i.resolution || '', i.refreshRate || '', i.ports || '', i.technology || '', i.colorType || '', i.duplexSupport || '', i.capacity || '', i.batteryType || '', i.backupTime || '', i.lensType || '', i.portCount || '', i.speed || '', i.isManaged || '',
                     // Procurement & Distribution
-                    vendor?.name || 'N/A', i.purchaseDate || '', (i.purchaseCost || 0).toString(), i.warrantyStart || '', i.warrantyEnd || '', i.amcStatus ? 'YES' : 'NO', i.location || 'DC', i.assetStatus || 'Spare', custodian?.name || 'STOCK', i.assignedToDept || 'DC', i.allocationDate || ''
+                    vendor?.name || 'N/A', i.purchaseDate || '', (i.purchaseCost || 0).toString(), i.warrantyStart || '', i.warrantyEnd || '', i.amcStatus ? 'YES' : 'NO', i.location || 'DC', i.assetStatus || 'Spare', i.salePrice !== undefined ? String(i.salePrice) : '', i.saleDate || '', i.soldTo || '', i.saleRemarks || '', custodian?.name || 'STOCK', i.assignedToDept || 'DC', i.allocationDate || ''
                 ];
             });
         } else if (type === 'stock') {
@@ -373,6 +383,13 @@ const InventoryManagement: React.FC<InventoryManagementProps> = ({
         const locDC = fd.get('locationDC') as string;
         const locBR = fd.get('locationBranch') as string;
 
+        const selectedStatus = (fd.get('assetStatus') as AssetStatus) || AssetStatus.SPARE;
+        const rawSalePrice = (fd.get('salePrice') as string || '').trim();
+        const parsedSalePrice = rawSalePrice !== '' ? parseFloat(rawSalePrice) : undefined;
+        const salePrice = selectedStatus === AssetStatus.SOLD && parsedSalePrice !== undefined && !Number.isNaN(parsedSalePrice)
+            ? parsedSalePrice
+            : (selectedStatus === AssetStatus.SOLD ? editingItem?.salePrice : undefined);
+
         const baseData: Partial<InventoryItem> = {
             name: fd.get('name') as string,
             category: finalCategory,
@@ -412,7 +429,11 @@ const InventoryManagement: React.FC<InventoryManagementProps> = ({
             amcStatus: fd.get('amcStatus') === 'true',
             invoiceFile: attachedInvoice,
             lastUpdated: new Date().toISOString(),
-            assetStatus: (fd.get('assetStatus') as AssetStatus) || AssetStatus.SPARE
+            assetStatus: selectedStatus,
+            salePrice,
+            saleDate: selectedStatus === AssetStatus.SOLD ? ((fd.get('saleDate') as string) || editingItem?.saleDate || new Date().toISOString().split('T')[0]) : undefined,
+            soldTo: selectedStatus === AssetStatus.SOLD ? ((fd.get('soldTo') as string) || '').trim() || undefined : undefined,
+            saleRemarks: selectedStatus === AssetStatus.SOLD ? ((fd.get('saleRemarks') as string) || '').trim() || undefined : undefined,
         };
 
         if (editingItem) {
@@ -423,7 +444,12 @@ const InventoryManagement: React.FC<InventoryManagementProps> = ({
                 location: qDC > 0 ? locDC : (qBR > 0 ? locBR : editingItem.location)
             };
             setInventory(prev => prev.map(i => i.id === editingItem.id ? updated : i));
-            logUserAction(realUser || user, `Updated Master Asset: ${baseData.name}`);
+            logUserAction(
+                realUser || user,
+                selectedStatus === AssetStatus.SOLD
+                    ? `Sold Master Asset: ${baseData.name} (₹${salePrice ?? 0})`
+                    : `Updated Master Asset: ${baseData.name}`
+            );
         } else {
             const newRecords: InventoryItem[] = [];
             
@@ -701,6 +727,7 @@ const InventoryManagement: React.FC<InventoryManagementProps> = ({
     const openAssetForm = (item: InventoryItem | null) => {
         setEditingItem(item);
         setAttachedInvoice(item?.invoiceFile || '');
+        setFormAssetStatus(item?.assetStatus || AssetStatus.SPARE);
         
         if (item) {
             const isStandard = ASSET_TYPES.includes(item.category) || item.category === 'Consumable';
@@ -936,8 +963,20 @@ const InventoryManagement: React.FC<InventoryManagementProps> = ({
                             )}
                         </div>
                         {selectedBranchFilter !== 'all' && (
-                            <div className="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30 px-3 py-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 shrink-0">
-                                Showing {filteredInventory.length} Assets in {selectedBranchLabel}
+                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                <div className="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30 px-3 py-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800">
+                                    Showing {filteredInventory.length} Assets in {selectedBranchLabel}
+                                </div>
+                                {filteredSoldRevenue > 0 && (
+                                    <div className="text-[10px] font-black uppercase tracking-wider text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800">
+                                        Sold Total: ₹{filteredSoldRevenue.toLocaleString('en-IN')}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                        {selectedBranchFilter === 'all' && filteredSoldRevenue > 0 && (
+                            <div className="text-[10px] font-black uppercase tracking-wider text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800 shrink-0">
+                                Sold Total: ₹{filteredSoldRevenue.toLocaleString('en-IN')}
                             </div>
                         )}
                     </div>
@@ -1124,16 +1163,31 @@ const InventoryManagement: React.FC<InventoryManagementProps> = ({
                                                                 <img src={custodian.photo || `https://ui-avatars.com/api/?name=${custodian.name}`} className="w-8 h-8 rounded-full border shadow-sm shrink-0" alt="" />
                                                                 <div className="min-w-0">
                                                                     <p className="text-xs font-black uppercase text-slate-800 dark:text-slate-100 truncate">{custodian.name}</p>
-                                                                    <p className="text-[9px] font-bold text-slate-400 uppercase truncate">{i.assignedToLocation || 'BRANCH'}</p>
+                                                                    <p className="text-[9px] font-bold text-slate-400 uppercase truncate">{i.assignedToLocation || i.location || 'BRANCH'}</p>
                                                                 </div>
                                                             </div>
                                                         ) : (
-                                                            <span className="text-[10px] font-black text-slate-300 uppercase italic flex items-center gap-2"><i className="fas fa-warehouse text-[8px]"></i> DC Warehouse</span>
+                                                            <span className="text-[10px] font-black text-slate-500 dark:text-slate-300 uppercase flex items-center gap-2">
+                                                                <i className={`fas ${isDC ? 'fa-warehouse' : 'fa-building'} text-[9px] text-primary/70`}></i>
+                                                                {i.location || 'DC Warehouse'}
+                                                            </span>
                                                         )}
                                                     </td>
                                                     <td className="px-6 py-4 text-center">
                                                         <div className="flex flex-col gap-1.5 items-center">
                                                             {renderStatusBadge(i.assetStatus)}
+                                                            {i.assetStatus === AssetStatus.SOLD && i.salePrice !== undefined && (
+                                                                <div className="flex flex-col items-center">
+                                                                    <span className="px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-200 text-[10px] font-black">
+                                                                        ₹{Number(i.salePrice).toLocaleString('en-IN')}
+                                                                    </span>
+                                                                    {i.soldTo && (
+                                                                        <span className="text-[8px] font-bold text-slate-400 truncate max-w-[120px]" title={i.soldTo}>
+                                                                            To: {i.soldTo}
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                            )}
                                                             <div className="flex gap-1">
                                                                 <span title="Quantity in DC" className="text-[7px] font-bold bg-slate-100 dark:bg-slate-700 px-1 rounded text-slate-500">{rowInDC} DC</span>
                                                                 <span title="Quantity in Branches" className="text-[7px] font-bold bg-indigo-50 text-indigo-500 px-1 rounded">{rowInBR} BR</span>
@@ -1186,8 +1240,13 @@ const InventoryManagement: React.FC<InventoryManagementProps> = ({
                                                     </div>
                                                 </div>
                                             </div>
-                                            <div className="shrink-0">
+                                            <div className="shrink-0 flex flex-col items-end gap-1">
                                                 {renderStatusBadge(i.assetStatus)}
+                                                {i.assetStatus === AssetStatus.SOLD && i.salePrice !== undefined && (
+                                                    <span className="px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-200 text-[10px] font-black">
+                                                        ₹{Number(i.salePrice).toLocaleString('en-IN')}
+                                                    </span>
+                                                )}
                                             </div>
                                         </div>
 
@@ -1204,11 +1263,11 @@ const InventoryManagement: React.FC<InventoryManagementProps> = ({
                                                         <img src={custodian.photo || `https://ui-avatars.com/api/?name=${custodian.name}`} className="w-6 h-6 rounded-full border shadow-sm" alt="" />
                                                         <div className="min-w-0">
                                                             <p className="text-[10px] font-black uppercase text-slate-800 dark:text-slate-100 truncate">{custodian.name}</p>
-                                                            <p className="text-[8px] font-bold text-slate-400 uppercase truncate">{i.assignedToLocation || 'BRANCH'}</p>
+                                                            <p className="text-[8px] font-bold text-slate-400 uppercase truncate">{i.assignedToLocation || i.location || 'BRANCH'}</p>
                                                         </div>
                                                     </>
                                                 ) : (
-                                                    <span className="text-[9px] font-black text-slate-300 uppercase italic flex items-center gap-1"><i className="fas fa-warehouse text-[7px]"></i> DC Warehouse</span>
+                                                    <span className="text-[9px] font-black text-slate-500 dark:text-slate-300 uppercase flex items-center gap-1"><i className="fas fa-building text-[7px]"></i> {i.location || 'DC Warehouse'}</span>
                                                 )}
                                             </div>
                                             <div className="flex gap-1">
@@ -1662,11 +1721,71 @@ const InventoryManagement: React.FC<InventoryManagementProps> = ({
                                         </div>
                                         <div className="col-span-1">
                                             <label className="block text-[9px] font-black uppercase text-slate-400 mb-1 ml-1">Operational Status</label>
-                                            <select name="assetStatus" defaultValue={editingItem?.assetStatus || AssetStatus.SPARE} className="w-full p-4 border-2 border-slate-100 dark:border-slate-700 rounded-2xl dark:bg-slate-800 font-bold text-sm outline-none">
+                                            <select
+                                                name="assetStatus"
+                                                value={formAssetStatus}
+                                                onChange={e => setFormAssetStatus(e.target.value as AssetStatus)}
+                                                className="w-full p-4 border-2 border-slate-100 dark:border-slate-700 rounded-2xl dark:bg-slate-800 font-bold text-sm outline-none"
+                                            >
                                                 {Object.values(AssetStatus).map(s => <option key={s} value={s}>{s}</option>)}
                                             </select>
                                         </div>
                                     </div>
+
+                                    {formAssetStatus === AssetStatus.SOLD && (
+                                        <div className="p-6 bg-purple-50/70 dark:bg-purple-950/20 border-2 border-purple-200 dark:border-purple-800/60 rounded-[28px] space-y-4 animate-in fade-in slide-in-from-top-2">
+                                            <div className="flex items-center gap-2">
+                                                <i className="fas fa-tags text-purple-600 dark:text-purple-300"></i>
+                                                <h5 className="text-[10px] font-black uppercase text-purple-700 dark:text-purple-300 tracking-widest">
+                                                    Sale / Disposal Entry Details
+                                                </h5>
+                                            </div>
+                                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                                                <div>
+                                                    <label className="block text-[9px] font-black uppercase text-purple-700 dark:text-purple-300 mb-1 ml-1">Sale Price (₹) *</label>
+                                                    <input
+                                                        name="salePrice"
+                                                        type="number"
+                                                        step="0.01"
+                                                        min="0"
+                                                        required
+                                                        defaultValue={editingItem?.salePrice ?? ''}
+                                                        placeholder="e.g. 8500"
+                                                        className="w-full p-4 border-2 border-purple-200 dark:border-purple-800 rounded-2xl bg-white dark:bg-slate-800 font-black text-sm outline-none focus:border-purple-500 transition-all"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-[9px] font-black uppercase text-purple-700 dark:text-purple-300 mb-1 ml-1">Sale Date</label>
+                                                    <input
+                                                        name="saleDate"
+                                                        type="date"
+                                                        defaultValue={editingItem?.saleDate || new Date().toISOString().split('T')[0]}
+                                                        className="w-full p-4 border-2 border-purple-200 dark:border-purple-800 rounded-2xl bg-white dark:bg-slate-800 font-bold text-sm outline-none focus:border-purple-500 transition-all"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-[9px] font-black uppercase text-purple-700 dark:text-purple-300 mb-1 ml-1">Buyer Name / Shop</label>
+                                                    <input
+                                                        name="soldTo"
+                                                        type="text"
+                                                        defaultValue={editingItem?.soldTo || ''}
+                                                        placeholder="e.g. Local Buyer / Vendor"
+                                                        className="w-full p-4 border-2 border-purple-200 dark:border-purple-800 rounded-2xl bg-white dark:bg-slate-800 font-bold text-sm outline-none focus:border-purple-500 transition-all"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-[9px] font-black uppercase text-purple-700 dark:text-purple-300 mb-1 ml-1">Sale Remarks</label>
+                                                    <input
+                                                        name="saleRemarks"
+                                                        type="text"
+                                                        defaultValue={editingItem?.saleRemarks || ''}
+                                                        placeholder="e.g. Branch closed, Cash/UPI"
+                                                        className="w-full p-4 border-2 border-purple-200 dark:border-purple-800 rounded-2xl bg-white dark:bg-slate-800 font-bold text-sm outline-none focus:border-purple-500 transition-all"
+                                                    />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )}
                                 </section>
 
                                 {/* SECTION 2: Dynamic Technical Configuration */}

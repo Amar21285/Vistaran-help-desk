@@ -288,6 +288,10 @@ export interface InventoryItem {
     speed?: string;
     isManaged?: string;
     assetStatus?: AssetStatus;
+    salePrice?: number;
+    saleDate?: string;
+    soldTo?: string;
+    saleRemarks?: string;
     assignedToUserId?: string;
     assignedToDept?: string;
     assignedToLocation?: string;
