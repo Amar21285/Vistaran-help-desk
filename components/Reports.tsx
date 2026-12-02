@@ -2,6 +2,7 @@
 import React, { useState, useMemo } from 'react';
 import { User, Role, Technician, AttendanceStatus, Ticket, TicketStatus, InventoryItem, ReceivingChallan, Invoice, Vendor, PurchaseOrder, PurchaseOrderStatus, InternetVendor, AttendanceRecord, ReimbursementRequest } from '../types';
 import { jsPDF } from 'jspdf';
+import { getBranchOptions, getItemBranchLocation, matchesBranchFilter, sanitizeFilenamePart } from '../utils/branchUtils';
 
 interface ReportsProps {
     tickets: Ticket[];
@@ -126,6 +127,12 @@ const Reports: React.FC<ReportsProps> = ({
         }
     };
     const [deptFilter, setDeptFilter] = useState('all');
+    const [branchFilter, setBranchFilter] = useState('all');
+
+    const branchOptions = useMemo(() => getBranchOptions(inventory), [inventory]);
+    const selectedBranchLabel = useMemo(() => {
+        return branchOptions.find(b => b.key === branchFilter)?.label || '';
+    }, [branchOptions, branchFilter]);
     
     const [startDate, setStartDate] = useState(() => {
         const d = new Date();
@@ -168,13 +175,22 @@ const Reports: React.FC<ReportsProps> = ({
     }, [allPettyCash, startDate, endDate, deptFilter, users]);
 
     const filteredInventory = useMemo(() => {
-        if (deptFilter === 'all') return inventory;
-        return inventory.filter(i => 
-            i.location?.toLowerCase().includes(deptFilter.toLowerCase()) || 
-            i.category.toLowerCase() === deptFilter.toLowerCase() ||
-            i.assignedToDept === deptFilter
+        return inventory.filter(i => {
+            const matchesDept = deptFilter === 'all' ||
+                i.location?.toLowerCase().includes(deptFilter.toLowerCase()) ||
+                i.category.toLowerCase() === deptFilter.toLowerCase() ||
+                i.assignedToDept === deptFilter;
+            const matchesBranch = matchesBranchFilter(i, branchFilter);
+            return matchesDept && matchesBranch;
+        });
+    }, [inventory, deptFilter, branchFilter]);
+
+    const filteredLowStock = useMemo(() => {
+        return inventory.filter(i =>
+            (Number(i.quantity) || 0) <= (Number(i.minStock) || 0) &&
+            matchesBranchFilter(i, branchFilter)
         );
-    }, [inventory, deptFilter]);
+    }, [inventory, branchFilter]);
 
     const filteredAttendance = useMemo(() => {
         return allAttendance.filter(r => {
@@ -204,7 +220,7 @@ const Reports: React.FC<ReportsProps> = ({
         switch(activeTab) {
             case 'tickets': return { total: filteredTickets.length, label: 'Tickets', secondary: filteredTickets.filter(t => t.status === TicketStatus.RESOLVED).length, sLabel: 'Resolved' };
             case 'inventory': return { total: filteredInventory.length, label: 'Assets', secondary: filteredInventory.reduce((acc, i) => acc + (Number(i.quantity) || 0), 0), sLabel: 'Total Units' };
-            case 'lowStock': return { total: inventory.filter(i => (Number(i.quantity) || 0) <= (Number(i.minStock) || 0)).length, label: 'Critical', secondary: inventory.length, sLabel: 'SKU Count' };
+            case 'lowStock': return { total: filteredLowStock.length, label: 'Critical', secondary: filteredInventory.length, sLabel: 'SKU Count' };
             case 'vendors': return { total: vendors.length, label: 'Entities', secondary: vendors.filter(v => !!v.gstin).length, sLabel: 'GST Registered' };
             case 'attendance': return { total: filteredAttendance.length, label: 'Punches', secondary: filteredAttendance.filter(r => r.status === AttendanceStatus.PRESENT).length, sLabel: 'Present' };
             case 'petty-cash': return { total: filteredPettyCash.length, label: 'Claims', secondary: `₹${filteredPettyCash.reduce((acc, r) => acc + (parseFloat(String(r.amount).replace(/,/g, '')) || 0), 0).toLocaleString()}`, sLabel: 'Expenditure' };
@@ -222,9 +238,14 @@ const Reports: React.FC<ReportsProps> = ({
             };
             default: return { total: 0, label: 'Entries', secondary: 0, sLabel: 'Metric' };
         }
-    }, [activeTab, filteredTickets, filteredInventory, filteredAttendance, filteredPettyCash, filteredInternet, filteredLogistics, inventory, vendors]);
+    }, [activeTab, filteredTickets, filteredInventory, filteredLowStock, filteredAttendance, filteredPettyCash, filteredInternet, filteredLogistics, inventory, vendors]);
 
     const handleExport = async (format: 'pdf' | 'csv') => {
+        const isBranchScopedTab = activeTab === 'inventory' || activeTab === 'lowStock';
+        const branchFileSuffix = isBranchScopedTab && branchFilter !== 'all' && selectedBranchLabel
+            ? `_${sanitizeFilenamePart(selectedBranchLabel)}`
+            : '';
+
         if (format === 'csv') {
             const headers: string[] = ['S/N', 'Reference / ID', 'Core Content', 'QTY / Units', 'Date Stamp', 'Status'];
             let rows: (string | number)[][] = [];
@@ -285,7 +306,18 @@ const Reports: React.FC<ReportsProps> = ({
                     });
                     break;
                 case 'lowStock':
-                    rows = inventory.filter(i => (Number(i.quantity) || 0) <= (Number(i.minStock) || 0)).map((i, idx) => [idx + 1, i.id, i.name, `${i.quantity} ${i.unit}`, i.lastUpdated.split('T')[0], 'Critical']);
+                    headers.push('Location / Branch', 'Min Stock', 'Asset Status');
+                    rows = filteredLowStock.map((i, idx) => [
+                        idx + 1,
+                        i.id,
+                        i.name,
+                        `${i.quantity} ${i.unit || 'Nos'}`,
+                        i.lastUpdated.split('T')[0],
+                        'Critical',
+                        getItemBranchLocation(i),
+                        i.minStock || 0,
+                        i.assetStatus || 'Spare'
+                    ]);
                     break;
                 case 'vendors':
                     rows = vendors.map((v, idx) => [idx + 1, v.id, v.name, 'N/A', 'N/A', 'Active']);
@@ -319,7 +351,7 @@ const Reports: React.FC<ReportsProps> = ({
             const blob = new Blob(["\ufeff" + csvString], { type: 'text/csv;charset=utf-8;' });
             const link = document.createElement("a");
             link.href = URL.createObjectURL(blob);
-            link.download = `Vistaran_Report_${activeTab}_${new Date().toISOString().split('T')[0]}.csv`;
+            link.download = `Vistaran_Report_${activeTab}${branchFileSuffix}_${new Date().toISOString().split('T')[0]}.csv`;
             link.click();
             return;
         }
@@ -342,7 +374,10 @@ const Reports: React.FC<ReportsProps> = ({
                 pdf.setFontSize(10);
                 pdf.setFont('helvetica', 'normal');
                 pdf.text(`${activeTab.toUpperCase().replace('-', ' ')} HUB - COMPLIANCE AUDIT`, margin, 28);
-                pdf.text(`REPORT RANGE: ${startDate} TO ${endDate} | PAGE ${pageNum}`, margin, 34);
+                const branchBanner = isBranchScopedTab && branchFilter !== 'all' && selectedBranchLabel
+                    ? ` | BRANCH: ${selectedBranchLabel.toUpperCase()}`
+                    : '';
+                pdf.text(`REPORT RANGE: ${startDate} TO ${endDate}${branchBanner} | PAGE ${pageNum}`, margin, 34);
                 pdf.setFontSize(8);
                 pdf.text("OFFICIAL ADMINISTRATIVE DOCUMENT", margin, 40);
             };
@@ -385,12 +420,13 @@ const Reports: React.FC<ReportsProps> = ({
                 pdf.setProperties({ title: 'Vistaran Asset Master Registry' });
                 columns = [
                     {label: 'S/N', width: 8}, 
-                    {label: 'TAG ID', width: 22}, 
-                    {label: 'MODEL / BRAND', width: 40}, 
-                    {label: 'QTY', width: 15},
-                    {label: 'SERIAL / IMEI', width: 30}, 
-                    {label: 'SPECS (RAM/HDD/CPU)', width: 40}, 
-                    {label: 'PURCHASE', width: 25}
+                    {label: 'TAG ID', width: 20}, 
+                    {label: 'MODEL / BRAND', width: 35}, 
+                    {label: 'BRANCH / LOC', width: 30},
+                    {label: 'QTY', width: 12},
+                    {label: 'SERIAL / IMEI', width: 25}, 
+                    {label: 'SPECS (RAM/HDD/CPU)', width: 28}, 
+                    {label: 'STATUS', width: 22}
                 ];
             } else {
                 columns = [{label: 'S/N', width: 10}, {label: 'REF / ID', width: 30}, {label: 'CORE CONTENT', width: 65}, {label: 'QTY / UNITS', width: 30}, {label: 'DATE', width: 25}, {label: 'STATUS', width: 20}];
@@ -454,14 +490,15 @@ const Reports: React.FC<ReportsProps> = ({
                             idx + 1, 
                             i.id, 
                             `${i.brand || ''} ${i.name}`, 
+                            getItemBranchLocation(i),
                             `${i.quantity} ${i.unit || 'Nos'}`,
                             `${i.serialNumber || i.imei || 'N/A'}`, 
                             `${i.ram || '-'}/${i.storage || '-'}/${i.processor || '-'}`, 
-                            i.purchaseDate || 'N/A'
+                            i.assetStatus || 'Spare'
                         ]);
                         break;
                     case 'lowStock':
-                        reportRows = inventory.filter(i => (Number(i.quantity) || 0) <= (Number(i.minStock) || 0)).map((i, idx) => [idx + 1, i.id, i.name, `${i.quantity} ${i.unit}`, i.lastUpdated.split('T')[0], 'Critical']);
+                        reportRows = filteredLowStock.map((i, idx) => [idx + 1, i.id, `${i.name} (${getItemBranchLocation(i)})`, `${i.quantity} ${i.unit}`, i.lastUpdated.split('T')[0], 'Critical']);
                         break;
                     case 'petty-cash':
                         reportRows = filteredPettyCash.map((r, idx) => [idx + 1, r.id, r.userName, `₹${r.amount}`, r.date.split('T')[0], r.status]);
@@ -511,7 +548,7 @@ const Reports: React.FC<ReportsProps> = ({
                 });
             }
 
-            pdf.save(`Vistaran_Master_Ledger_${activeTab}_${new Date().toISOString().split('T')[0]}.pdf`);
+            pdf.save(`Vistaran_Master_Ledger_${activeTab}${branchFileSuffix}_${new Date().toISOString().split('T')[0]}.pdf`);
         } finally {
             setIsExporting(false);
         }
@@ -539,8 +576,8 @@ const Reports: React.FC<ReportsProps> = ({
             </header>
 
             <div className="bg-white dark:bg-slate-800 p-8 rounded-[40px] border border-slate-100 dark:border-slate-700 no-print space-y-8 shadow-sm">
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                    <div className="lg:col-span-4">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div className="lg:col-span-3">
                         <label className="text-[10px] font-black uppercase text-slate-400 block mb-3 tracking-widest px-1">Analytical Domain</label>
                         <select 
                             value={activeTab} 
@@ -561,7 +598,7 @@ const Reports: React.FC<ReportsProps> = ({
                         </select>
                     </div>
 
-                    <div className="lg:col-span-5 space-y-4">
+                    <div className="lg:col-span-4 space-y-4">
                         <label className="text-[10px] font-black uppercase text-slate-400 block mb-3 tracking-widest px-1">Timeline Parameters</label>
                         <div className="flex flex-wrap gap-2 mb-4">
                             {[
@@ -586,7 +623,7 @@ const Reports: React.FC<ReportsProps> = ({
                         </div>
                     </div>
 
-                    <div className="lg:col-span-3">
+                    <div className="lg:col-span-2">
                         <label className="text-[10px] font-black uppercase text-slate-400 block mb-3 tracking-widest px-1">Scope Filter</label>
                         <select 
                             value={deptFilter} 
@@ -596,6 +633,26 @@ const Reports: React.FC<ReportsProps> = ({
                             <option value="all">Consolidated View</option>
                             {departments.map(d => <option key={d} value={d}>{d}</option>)}
                         </select>
+                    </div>
+
+                    <div className="lg:col-span-3">
+                        <label className="text-[10px] font-black uppercase text-slate-400 block mb-3 tracking-widest px-1">Branch / Location Filter</label>
+                        <select 
+                            value={branchFilter} 
+                            onChange={e => setBranchFilter(e.target.value)}
+                            disabled={activeTab !== 'inventory' && activeTab !== 'lowStock'}
+                            className="w-full p-4 border-2 border-slate-100 dark:border-slate-700 rounded-2xl dark:bg-slate-900 font-bold text-sm focus:ring-4 focus:ring-primary/10 outline-none transition-all shadow-inner disabled:opacity-50"
+                        >
+                            <option value="all">All Branches ({inventory.length})</option>
+                            {branchOptions.map(b => (
+                                <option key={b.key} value={b.key}>{b.label} ({b.count})</option>
+                            ))}
+                        </select>
+                        {(activeTab === 'inventory' || activeTab === 'lowStock') && branchFilter !== 'all' && (
+                            <p className="text-[9px] text-emerald-600 dark:text-emerald-400 font-black uppercase tracking-wider mt-2 px-1">
+                                Active: {selectedBranchLabel}
+                            </p>
+                        )}
                     </div>
                 </div>
             </div>
@@ -650,7 +707,7 @@ const Reports: React.FC<ReportsProps> = ({
                             {(() => {
                                 let source: (Ticket | AttendanceRecord | InventoryItem | Vendor | ReceivingChallan | Invoice | PurchaseOrder | ReimbursementRequest | InternetVendor)[] = [];
                                 if (activeTab === 'inventory') source = filteredInventory;
-                                else if (activeTab === 'lowStock') source = inventory.filter(i => (Number(i.quantity) || 0) <= (Number(i.minStock) || 0));
+                                else if (activeTab === 'lowStock') source = filteredLowStock;
                                 else if (activeTab === 'vendors') source = vendors;
                                 else if (activeTab === 'tickets') source = filteredTickets;
                                 else if (activeTab === 'attendance') source = filteredAttendance;
@@ -689,7 +746,13 @@ const Reports: React.FC<ReportsProps> = ({
                                                 {r.id || ('userName' in r ? r.userName.slice(0,8) : 'N/A')}
                                             </td>
                                             <td className="px-6 py-4 text-sm font-bold text-slate-700 dark:text-slate-300 truncate max-w-xs uppercase">
-                                                {displayName}
+                                                <div>{displayName}</div>
+                                                {(activeTab === 'inventory' || activeTab === 'lowStock') && (
+                                                    <div className="text-[9px] font-black text-slate-400 tracking-wider mt-0.5">
+                                                        <i className="fas fa-location-dot mr-1 text-primary/70"></i>
+                                                        {getItemBranchLocation(r)}
+                                                    </div>
+                                                )}
                                             </td>
                                             <td className="px-6 py-4 text-[10px] font-black text-slate-600 dark:text-slate-400 uppercase">
                                                 {detailInfo}

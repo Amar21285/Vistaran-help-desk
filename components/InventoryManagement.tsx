@@ -13,6 +13,7 @@ import AssetLabelModal from './modals/AssetLabelModal';
 import BatchAssetLabelModal from './modals/BatchAssetLabelModal';
 import ScannerModal from './modals/ScannerModal';
 import VendorModal from './modals/VendorModal';
+import { getBranchOptions, matchesBranchFilter, sanitizeFilenamePart } from '../utils/branchUtils';
 
 interface InventoryManagementProps {
     inventory: InventoryItem[];
@@ -55,6 +56,7 @@ const InventoryManagement: React.FC<InventoryManagementProps> = ({
     const [activeTab, setActiveTab] = useState<TabType>('assets');
     const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('all');
     const [selectedStatusFilter, setSelectedStatusFilter] = useState<string>('all');
+    const [selectedBranchFilter, setSelectedBranchFilter] = useState<string>('all');
     const [selectedAssetIds, setSelectedAssetIds] = useState<string[]>([]);
     const isAdmin = user?.role === Role.ADMIN || realUser?.role === Role.ADMIN;
     
@@ -98,6 +100,16 @@ const InventoryManagement: React.FC<InventoryManagementProps> = ({
     const invoiceFileRef = useRef<HTMLInputElement>(null);
     const [attachedInvoice, setAttachedInvoice] = useState<string>('');
 
+    const branchOptions = useMemo(() => getBranchOptions(inventory), [inventory]);
+
+    const selectedBranchLabel = useMemo(() => {
+        return branchOptions.find(b => b.key === selectedBranchFilter)?.label || '';
+    }, [branchOptions, selectedBranchFilter]);
+
+    const branchScopedInventory = useMemo(() => {
+        return inventory.filter(i => matchesBranchFilter(i, selectedBranchFilter));
+    }, [inventory, selectedBranchFilter]);
+
     // Unique categories from inventory for the filter bar
     const availableCategories = useMemo(() => {
         const cats = Array.from(new Set(inventory.map(i => i.category)));
@@ -106,22 +118,22 @@ const InventoryManagement: React.FC<InventoryManagementProps> = ({
 
     const categoryCounts = useMemo(() => {
         const counts: Record<string, number> = {};
-        inventory.forEach(i => {
+        branchScopedInventory.forEach(i => {
             counts[i.category] = (counts[i.category] || 0) + 1;
         });
         return counts;
-    }, [inventory]);
+    }, [branchScopedInventory]);
 
     const statusCounts = useMemo(() => {
         return {
-            all: inventory.length,
-            spare: inventory.filter(i => (i.assetStatus || AssetStatus.SPARE) === AssetStatus.SPARE).length,
-            inUse: inventory.filter(i => i.assetStatus === AssetStatus.IN_USE).length,
-            repair: inventory.filter(i => i.assetStatus === AssetStatus.REPAIR).length,
-            scrapped: inventory.filter(i => i.assetStatus === AssetStatus.SCRAPPED).length,
-            sold: inventory.filter(i => i.assetStatus === AssetStatus.SOLD).length,
+            all: branchScopedInventory.length,
+            spare: branchScopedInventory.filter(i => (i.assetStatus || AssetStatus.SPARE) === AssetStatus.SPARE).length,
+            inUse: branchScopedInventory.filter(i => i.assetStatus === AssetStatus.IN_USE).length,
+            repair: branchScopedInventory.filter(i => i.assetStatus === AssetStatus.REPAIR).length,
+            scrapped: branchScopedInventory.filter(i => i.assetStatus === AssetStatus.SCRAPPED).length,
+            sold: branchScopedInventory.filter(i => i.assetStatus === AssetStatus.SOLD).length,
         };
-    }, [inventory]);
+    }, [branchScopedInventory]);
 
     const handleToggleSelectAsset = (id: string) => {
         setSelectedAssetIds(prev =>
@@ -199,7 +211,7 @@ const InventoryManagement: React.FC<InventoryManagementProps> = ({
             representativeId: string
         }> = {};
 
-        inventory.forEach(item => {
+        branchScopedInventory.forEach(item => {
             const key = `${item.brand || 'NoBrand'}-${item.name}-${item.category}`.toLowerCase();
             const isDC = (item.location?.toUpperCase().includes('DC') || item.location?.toUpperCase().includes('WAREHOUSE')) && 
                          (item.assetStatus === AssetStatus.SPARE || !item.assignedToUserId);
@@ -236,13 +248,13 @@ const InventoryManagement: React.FC<InventoryManagementProps> = ({
             const matchesCategory = selectedCategoryFilter === 'all' || g.category === selectedCategoryFilter;
             return matchesText && matchesCategory;
         });
-    }, [inventory, globalFilter, selectedCategoryFilter]);
+    }, [branchScopedInventory, globalFilter, selectedCategoryFilter]);
 
     // Enhanced filter logic
     const filteredInventory = useMemo(() => {
         const lower = globalFilter.toLowerCase();
         
-        return inventory.filter(i => {
+        return branchScopedInventory.filter(i => {
             const vendor = vendors.find(v => v.id === i.vendorId);
             const matchesText = !lower || 
                                i.name.toLowerCase().includes(lower) || 
@@ -260,7 +272,7 @@ const InventoryManagement: React.FC<InventoryManagementProps> = ({
             
             return matchesText && matchesCategory && matchesStatus;
         });
-    }, [inventory, globalFilter, vendors, selectedCategoryFilter, selectedStatusFilter]);
+    }, [branchScopedInventory, globalFilter, vendors, selectedCategoryFilter, selectedStatusFilter]);
 
     const handleSaveVendor = (v: Vendor) => {
         if (editingVendor) {
@@ -330,11 +342,14 @@ const InventoryManagement: React.FC<InventoryManagementProps> = ({
             rows = vendors.map(v => [v.id, v.name, v.contactPerson, v.email, v.phone, v.gstin || '', v.state || '']);
         }
 
+        const branchSuffix = (type === 'assets' || type === 'stock') && selectedBranchFilter !== 'all' && selectedBranchLabel
+            ? `_${sanitizeFilenamePart(selectedBranchLabel)}`
+            : '';
         const csvContent = [headers.join(","), ...rows.map(r => r.map(c => `"${c.replace(/"/g, '""')}"`).join(","))].join("\n");
         const blob = new Blob(["\ufeff" + csvContent], { type: 'text/csv;charset=utf-8;' });
         const link = document.createElement("a");
         link.href = URL.createObjectURL(blob);
-        link.download = `Vistaran_${type}_Registry_${dateStr}.csv`;
+        link.download = `Vistaran_${type}_Registry${branchSuffix}_${dateStr}.csv`;
         link.click();
     };
 
@@ -885,24 +900,65 @@ const InventoryManagement: React.FC<InventoryManagementProps> = ({
                 ))}
             </nav>
 
-            {/* CATEGORY FILTER BAR */}
+            {/* BRANCH & CATEGORY FILTER BAR */}
             {(activeTab === 'assets' || activeTab === 'stock') && (
-                <div className="no-print bg-slate-50 dark:bg-slate-900/50 p-3 rounded-2xl border dark:border-slate-800 overflow-x-auto scrollbar-hide flex gap-2">
-                    <button 
-                        onClick={() => setSelectedCategoryFilter('all')}
-                        className={`px-6 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all shrink-0 ${selectedCategoryFilter === 'all' ? 'bg-primary text-white shadow-lg' : 'bg-white dark:bg-slate-800 text-slate-400 hover:text-slate-600'}`}
-                    >
-                        All Assets ({inventory.length})
-                    </button>
-                    {availableCategories.map(cat => (
+                <div className="no-print space-y-3">
+                    <div className="bg-white dark:bg-slate-800 p-3 rounded-2xl border border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+                        <div className="flex items-center gap-3 flex-1">
+                            <span className="text-[9px] font-black uppercase text-slate-400 tracking-wider flex items-center gap-1.5 shrink-0">
+                                <i className="fas fa-building text-primary"></i> Branch / Location:
+                            </span>
+                            <select
+                                value={selectedBranchFilter}
+                                onChange={e => {
+                                    setSelectedBranchFilter(e.target.value);
+                                    setSelectedAssetIds([]);
+                                }}
+                                className="w-full sm:w-80 p-2.5 border-2 border-slate-100 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-900 font-bold text-xs text-slate-700 dark:text-slate-200 focus:border-primary outline-none transition-all"
+                            >
+                                <option value="all">All Branches / Locations ({inventory.length})</option>
+                                {branchOptions.map(b => (
+                                    <option key={b.key} value={b.key}>
+                                        {b.label} ({b.count})
+                                    </option>
+                                ))}
+                            </select>
+                            {selectedBranchFilter !== 'all' && (
+                                <button
+                                    onClick={() => {
+                                        setSelectedBranchFilter('all');
+                                        setSelectedAssetIds([]);
+                                    }}
+                                    className="px-3 py-2 rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-300 text-[9px] font-black uppercase tracking-wider hover:bg-rose-100 transition-all shrink-0"
+                                >
+                                    Clear Branch
+                                </button>
+                            )}
+                        </div>
+                        {selectedBranchFilter !== 'all' && (
+                            <div className="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30 px-3 py-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 shrink-0">
+                                Showing {filteredInventory.length} Assets in {selectedBranchLabel}
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="bg-slate-50 dark:bg-slate-900/50 p-3 rounded-2xl border dark:border-slate-800 overflow-x-auto scrollbar-hide flex gap-2">
                         <button 
-                            key={cat}
-                            onClick={() => setSelectedCategoryFilter(cat)}
-                            className={`px-6 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all shrink-0 ${selectedCategoryFilter === cat ? 'bg-primary text-white shadow-lg' : 'bg-white dark:bg-slate-800 text-slate-400 hover:text-slate-600'}`}
+                            onClick={() => setSelectedCategoryFilter('all')}
+                            className={`px-6 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all shrink-0 ${selectedCategoryFilter === 'all' ? 'bg-primary text-white shadow-lg' : 'bg-white dark:bg-slate-800 text-slate-400 hover:text-slate-600'}`}
                         >
-                            {cat} ({categoryCounts[cat] || 0})
+                            All Assets ({branchScopedInventory.length})
                         </button>
-                    ))}
+                        {availableCategories.map(cat => (
+                            <button 
+                                key={cat}
+                                onClick={() => setSelectedCategoryFilter(cat)}
+                                className={`px-6 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all shrink-0 ${selectedCategoryFilter === cat ? 'bg-primary text-white shadow-lg' : 'bg-white dark:bg-slate-800 text-slate-400 hover:text-slate-600'}`}
+                            >
+                                {cat} ({categoryCounts[cat] || 0})
+                            </button>
+                        ))}
+                    </div>
                 </div>
             )}
 
