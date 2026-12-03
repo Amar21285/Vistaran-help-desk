@@ -16,6 +16,7 @@ import {
     generateAssignedTicketTechEmail
 } from '../utils/email-service';
 import TextToolbar from './TextToolbar';
+import { buildTicketMessage, getSmsUrl, getWhatsAppUrl } from '../utils/messaging';
 
 interface TicketModalProps {
     ticket: Ticket;
@@ -371,7 +372,7 @@ const TicketModal: React.FC<TicketModalProps> = ({ ticket, onClose, onSave, tech
                                         <div className="flex-1">
                                             <p className="text-sm font-black text-slate-800 dark:text-white uppercase tracking-tighter">{reporter?.name || 'Unknown User'}</p>
                                             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">{reporter?.department || ticket.department} / {reporter?.designation || 'Staff'}</p>
-                                            <div className="flex items-center gap-3 mt-2">
+                                            <div className="flex flex-wrap items-center gap-3 mt-2">
                                                 <a href={`mailto:${reporter?.email || ticket.email}`} className="text-[9px] font-black text-primary uppercase tracking-widest hover:underline flex items-center gap-1">
                                                     <i className="far fa-envelope"></i> {reporter?.email || ticket.email}
                                                 </a>
@@ -380,6 +381,28 @@ const TicketModal: React.FC<TicketModalProps> = ({ ticket, onClose, onSave, tech
                                                         <i className="fas fa-phone"></i> {reporter.phone}
                                                     </span>
                                                 )}
+                                            </div>
+                                            <div className="flex flex-wrap gap-2 mt-3">
+                                                <a
+                                                    href={getWhatsAppUrl(
+                                                        reporter?.whatsapp || reporter?.phone,
+                                                        buildTicketMessage({ ...ticket, status, priority, notes }, symptomName, assignedTech?.name, reporter?.name)
+                                                    )}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="px-3 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white transition-all text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5"
+                                                >
+                                                    <i className="fab fa-whatsapp"></i> WhatsApp Reporter
+                                                </a>
+                                                <a
+                                                    href={getSmsUrl(
+                                                        reporter?.phone || reporter?.whatsapp,
+                                                        buildTicketMessage({ ...ticket, status, priority, notes }, symptomName, assignedTech?.name, reporter?.name)
+                                                    )}
+                                                    className="px-3 py-1.5 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 hover:bg-sky-500 hover:text-white transition-all text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5"
+                                                >
+                                                    <i className="fas fa-comment-sms"></i> SMS Reporter
+                                                </a>
                                             </div>
                                         </div>
                                     </div>
@@ -471,20 +494,42 @@ const TicketModal: React.FC<TicketModalProps> = ({ ticket, onClose, onSave, tech
                                     </form>
                                 </section>
 
-                                {assignedTech && (
-                                    <section className="p-8 bg-slate-900 text-white rounded-[32px] shadow-xl border border-white/5">
-                                        <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] mb-6 flex items-center gap-2"><i className="fas fa-user-shield"></i> Assigned Specialist</h3>
-                                        <div className="flex items-center gap-4">
-                                            <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center text-primary text-xl">
-                                                <i className="fas fa-user-tie"></i>
+                                {assignedTech && (() => {
+                                    const techUser = users.find(u => u.email === assignedTech.email);
+                                    const techWa = assignedTech.whatsapp || techUser?.whatsapp || assignedTech.phone || techUser?.phone;
+                                    const techPhone = assignedTech.phone || techUser?.phone || techWa;
+                                    const techMsg = buildTicketMessage({ ...ticket, status, priority, notes }, symptomName, assignedTech.name, reporter?.name);
+                                    return (
+                                        <section className="p-8 bg-slate-900 text-white rounded-[32px] shadow-xl border border-white/5 space-y-4">
+                                            <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] flex items-center gap-2"><i className="fas fa-user-shield"></i> Assigned Specialist</h3>
+                                            <div className="flex items-center gap-4">
+                                                <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center text-primary text-xl">
+                                                    <i className="fas fa-user-tie"></i>
+                                                </div>
+                                                <div>
+                                                    <p className="text-xs font-black uppercase tracking-tighter">{assignedTech.name}</p>
+                                                    <p className="text-[9px] font-bold text-slate-500 uppercase tracking-widest">{assignedTech.department} Specialist</p>
+                                                </div>
                                             </div>
-                                            <div>
-                                                <p className="text-xs font-black uppercase tracking-tighter">{assignedTech.name}</p>
-                                                <p className="text-[9px] font-bold text-slate-500 uppercase tracking-widest">{assignedTech.department} Specialist</p>
+                                            <div className="flex flex-wrap gap-2 pt-2 border-t border-white/10">
+                                                <a
+                                                    href={getWhatsAppUrl(techWa, techMsg)}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="px-3 py-1.5 rounded-xl bg-emerald-600/20 text-emerald-400 hover:bg-emerald-600 hover:text-white transition-all text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5"
+                                                >
+                                                    <i className="fab fa-whatsapp"></i> Notify Tech
+                                                </a>
+                                                <a
+                                                    href={getSmsUrl(techPhone, techMsg)}
+                                                    className="px-3 py-1.5 rounded-xl bg-sky-600/20 text-sky-400 hover:bg-sky-600 hover:text-white transition-all text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5"
+                                                >
+                                                    <i className="fas fa-comment-sms"></i> SMS Tech
+                                                </a>
                                             </div>
-                                        </div>
-                                    </section>
-                                )}
+                                        </section>
+                                    );
+                                })()}
 
                                 <div className="grid grid-cols-2 gap-4">
                                      <div className="p-6 bg-slate-100 dark:bg-slate-800 rounded-[28px] border dark:border-slate-700 flex flex-col items-center justify-center text-center">

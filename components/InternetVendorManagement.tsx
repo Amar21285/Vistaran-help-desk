@@ -3,6 +3,7 @@ import React, { useState, useMemo } from 'react';
 import { InternetVendor, Role, InventoryItem } from '../types';
 import { useAuth } from '../hooks/useAuth';
 import { logUserAction } from '../utils/auditLogger';
+import { buildIspAlertMessage, buildIspBatchAlertMessage, getSmsUrl, getWhatsAppUrl } from '../utils/messaging';
 
 interface InternetVendorManagementProps {
     inventory?: InventoryItem[];
@@ -99,26 +100,66 @@ const InternetVendorManagement: React.FC<InternetVendorManagementProps> = ({ inv
             {(alerts.expired.length > 0 || alerts.expiring.length > 0 || alerts.lowStock.length > 0) && (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 animate-in slide-in-from-top-4 duration-500">
                     {alerts.expired.length > 0 && (
-                        <div className="bg-rose-50 dark:bg-rose-900/20 border-2 border-rose-500/30 p-5 rounded-[28px] flex items-center gap-4 shadow-lg shadow-rose-500/5">
-                            <div className="w-12 h-12 rounded-2xl bg-rose-500 text-white flex items-center justify-center shrink-0 animate-pulse">
-                                <i className="fas fa-exclamation-circle text-xl"></i>
+                        <div className="bg-rose-50 dark:bg-rose-900/20 border-2 border-rose-500/30 p-5 rounded-[28px] flex items-center justify-between gap-3 shadow-lg shadow-rose-500/5">
+                            <div className="flex items-center gap-4">
+                                <div className="w-12 h-12 rounded-2xl bg-rose-500 text-white flex items-center justify-center shrink-0 animate-pulse">
+                                    <i className="fas fa-exclamation-circle text-xl"></i>
+                                </div>
+                                <div>
+                                    <p className="text-[9px] font-black text-rose-500 uppercase tracking-widest">Critical Alert</p>
+                                    <h4 className="text-sm font-black text-slate-800 dark:text-white leading-none mt-1">{alerts.expired.length} ISP EXPIRED</h4>
+                                    <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 uppercase font-bold">Renew immediately to prevent downtime.</p>
+                                </div>
                             </div>
-                            <div>
-                                <p className="text-[9px] font-black text-rose-500 uppercase tracking-widest">Critical Alert</p>
-                                <h4 className="text-sm font-black text-slate-800 dark:text-white leading-none mt-1">{alerts.expired.length} ISP EXPIRED</h4>
-                                <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 uppercase font-bold">Renew immediately to prevent downtime.</p>
+                            <div className="flex flex-col gap-1.5 shrink-0">
+                                <a
+                                    href={getWhatsAppUrl(undefined, buildIspBatchAlertMessage(alerts.expired, 'Vistaran EXPIRED ISP Connections'))}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition text-[9px] font-black uppercase tracking-wider flex items-center gap-1"
+                                    title="Share Expired ISPs on WhatsApp"
+                                >
+                                    <i className="fab fa-whatsapp"></i> Alert
+                                </a>
+                                <a
+                                    href={getSmsUrl(undefined, buildIspBatchAlertMessage(alerts.expired, 'Vistaran EXPIRED ISP Connections'))}
+                                    className="px-3 py-1.5 rounded-xl bg-sky-600 text-white hover:bg-sky-700 transition text-[9px] font-black uppercase tracking-wider flex items-center gap-1"
+                                    title="Send Expired ISPs via SMS"
+                                >
+                                    <i className="fas fa-comment-sms"></i> SMS
+                                </a>
                             </div>
                         </div>
                     )}
                     {alerts.expiring.length > 0 && (
-                        <div className="bg-amber-50 dark:bg-amber-900/20 border-2 border-amber-500/30 p-5 rounded-[28px] flex items-center gap-4 shadow-lg shadow-amber-500/5">
-                            <div className="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0">
-                                <i className="fas fa-clock text-xl"></i>
+                        <div className="bg-amber-50 dark:bg-amber-900/20 border-2 border-amber-500/30 p-5 rounded-[28px] flex items-center justify-between gap-3 shadow-lg shadow-amber-500/5">
+                            <div className="flex items-center gap-4">
+                                <div className="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+                                    <i className="fas fa-clock text-xl"></i>
+                                </div>
+                                <div>
+                                    <p className="text-[9px] font-black text-amber-600 uppercase tracking-widest">Renewal Warning</p>
+                                    <h4 className="text-sm font-black text-slate-800 dark:text-white leading-none mt-1">{alerts.expiring.length} Expiring Soon</h4>
+                                    <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 uppercase font-bold">Renewal required within 30 days.</p>
+                                </div>
                             </div>
-                            <div>
-                                <p className="text-[9px] font-black text-amber-600 uppercase tracking-widest">Renewal Warning</p>
-                                <h4 className="text-sm font-black text-slate-800 dark:text-white leading-none mt-1">{alerts.expiring.length} Expiring Soon</h4>
-                                <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 uppercase font-bold">Renewal required within 30 days.</p>
+                            <div className="flex flex-col gap-1.5 shrink-0">
+                                <a
+                                    href={getWhatsAppUrl(undefined, buildIspBatchAlertMessage(alerts.expiring, 'Vistaran ISP Expiring Soon (30 Days)'))}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition text-[9px] font-black uppercase tracking-wider flex items-center gap-1"
+                                    title="Share Expiring ISPs on WhatsApp"
+                                >
+                                    <i className="fab fa-whatsapp"></i> Alert
+                                </a>
+                                <a
+                                    href={getSmsUrl(undefined, buildIspBatchAlertMessage(alerts.expiring, 'Vistaran ISP Expiring Soon (30 Days)'))}
+                                    className="px-3 py-1.5 rounded-xl bg-sky-600 text-white hover:bg-sky-700 transition text-[9px] font-black uppercase tracking-wider flex items-center gap-1"
+                                    title="Send Expiring ISPs via SMS"
+                                >
+                                    <i className="fas fa-comment-sms"></i> SMS
+                                </a>
                             </div>
                         </div>
                     )}
@@ -169,7 +210,23 @@ const InternetVendorManagement: React.FC<InternetVendorManagementProps> = ({ inv
                                         </span>
                                         <p className="text-[8px] font-bold text-slate-400 mt-1 uppercase">EXP: {v.expiryDate}</p>
                                     </td>
-                                    <td className="px-6 py-4 text-right flex justify-end gap-1 opacity-60 group-hover:opacity-100 transition-opacity">
+                                    <td className="px-6 py-4 text-right flex justify-end gap-1 opacity-75 group-hover:opacity-100 transition-opacity">
+                                        <a
+                                            href={getWhatsAppUrl(undefined, buildIspAlertMessage(v, status.label))}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="p-2 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 rounded-xl transition"
+                                            title="Send ISP Alert on WhatsApp"
+                                        >
+                                            <i className="fab fa-whatsapp"></i>
+                                        </a>
+                                        <a
+                                            href={getSmsUrl(undefined, buildIspAlertMessage(v, status.label))}
+                                            className="p-2 text-sky-600 hover:bg-sky-50 dark:hover:bg-sky-900/20 rounded-xl transition"
+                                            title="Send ISP Alert via SMS"
+                                        >
+                                            <i className="fas fa-comment-sms"></i>
+                                        </a>
                                         {isAdmin && (
                                             <>
                                                 <button onClick={() => { setEditingVendor(v); setIsModalOpen(true); }} className="p-2 text-primary hover:bg-primary/10 rounded-xl transition" title="Modify"><i className="fas fa-edit"></i></button>

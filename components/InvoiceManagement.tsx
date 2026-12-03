@@ -8,6 +8,7 @@ import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 
 import { useSettings } from '../hooks/useSettings';
+import { buildInvoiceMessage, getSmsUrl, getWhatsAppUrl } from '../utils/messaging';
 
 const TRANSACTION_PURPOSES = [
     "Repair ke liye", 
@@ -277,20 +278,40 @@ const InvoiceManagement: React.FC<InvoiceManagementProps> = ({ invoices, setInvo
                         <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
                             {filteredInvoices.map(inv => {
                                 const { grandTotal } = calculateTotals(inv);
+                                const vendor = vendors.find(v => v.id === inv.vendorId);
+                                const invoiceMsg = buildInvoiceMessage(inv, vendor?.name || 'Customer', grandTotal, companyDetails.name);
+                                const vendorWa = vendor?.whatsapp || vendor?.phone;
+                                const vendorPhone = vendor?.phone || vendor?.whatsapp;
                                 return (
                                     <tr key={inv.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/20 transition-colors group">
                                         <td className="px-6 py-4 whitespace-nowrap">
                                             <p className="font-mono font-black text-primary text-xs">{inv.id}</p>
                                             <p className="text-[10px] text-slate-400 mt-0.5">{new Date(inv.dateIssued).toLocaleDateString()}</p>
                                         </td>
-                                        <td className="px-6 py-4 text-sm font-bold text-slate-700 dark:text-slate-200 uppercase">{vendors.find(v => v.id === inv.vendorId)?.name}</td>
+                                        <td className="px-6 py-4 text-sm font-bold text-slate-700 dark:text-slate-200 uppercase">{vendor?.name}</td>
                                         <td className="px-6 py-4 text-center font-black text-slate-900 dark:text-white">₹{grandTotal.toLocaleString()}</td>
-                                        <td className="px-6 py-4 text-right flex justify-end gap-1 opacity-60 group-hover:opacity-100 transition-opacity">
-                                            <button onClick={() => setViewingInvoice(inv)} className="p-2 text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-xl transition"><i className="fas fa-eye"></i></button>
+                                        <td className="px-6 py-4 text-right flex justify-end gap-1 opacity-75 group-hover:opacity-100 transition-opacity">
+                                            <a
+                                                href={getWhatsAppUrl(vendorWa, invoiceMsg)}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="p-2 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 rounded-xl transition"
+                                                title="Share Invoice on WhatsApp"
+                                            >
+                                                <i className="fab fa-whatsapp"></i>
+                                            </a>
+                                            <a
+                                                href={getSmsUrl(vendorPhone, invoiceMsg)}
+                                                className="p-2 text-sky-600 hover:bg-sky-50 dark:hover:bg-sky-900/30 rounded-xl transition"
+                                                title="Send Invoice Summary via SMS"
+                                            >
+                                                <i className="fas fa-comment-sms"></i>
+                                            </a>
+                                            <button onClick={() => setViewingInvoice(inv)} className="p-2 text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-xl transition" title="View Invoice"><i className="fas fa-eye"></i></button>
                                             {isAdmin && (
                                                 <>
-                                                    <button onClick={() => handleOpenEdit(inv)} className="p-2 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-xl transition"><i className="fas fa-edit"></i></button>
-                                                    <button onClick={() => setInvoiceToDelete(inv)} className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-xl transition"><i className="fas fa-trash-alt"></i></button>
+                                                    <button onClick={() => handleOpenEdit(inv)} className="p-2 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-xl transition" title="Edit"><i className="fas fa-edit"></i></button>
+                                                    <button onClick={() => setInvoiceToDelete(inv)} className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-xl transition" title="Delete"><i className="fas fa-trash-alt"></i></button>
                                                 </>
                                             )}
                                         </td>
@@ -459,6 +480,29 @@ const InvoiceManagement: React.FC<InvoiceManagementProps> = ({ invoices, setInvo
                                 <div className="h-6 w-px bg-slate-300"></div>
                                 <button onClick={handleDownloadPDF} disabled={isGeneratingPDF} className="bg-rose-600 text-white px-8 py-3 rounded-2xl font-black text-[10px] uppercase tracking-[0.2em] shadow-xl hover:bg-rose-700 transition-all flex items-center gap-2"><i className={isGeneratingPDF ? "fas fa-spinner fa-spin" : "fas fa-file-pdf"}></i> PDF</button>
                                 <button onClick={() => window.print()} className="bg-slate-900 text-white px-8 py-3 rounded-2xl font-black text-[10px] uppercase tracking-[0.2em] shadow-xl hover:bg-black transition-all flex items-center gap-2"><i className="fas fa-print"></i> Print</button>
+                                {(() => {
+                                    const viewVendor = vendors.find(v => v.id === viewingInvoice.vendorId);
+                                    const viewTotals = calculateTotals(viewingInvoice);
+                                    const msg = buildInvoiceMessage(viewingInvoice, viewVendor?.name || 'Customer', viewTotals.grandTotal, companyDetails.name);
+                                    return (
+                                        <>
+                                            <a
+                                                href={getWhatsAppUrl(viewVendor?.whatsapp || viewVendor?.phone, msg)}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="bg-emerald-600 text-white px-5 py-3 rounded-2xl font-black text-[10px] uppercase tracking-[0.2em] shadow-xl hover:bg-emerald-700 transition-all flex items-center gap-2"
+                                            >
+                                                <i className="fab fa-whatsapp"></i> WhatsApp
+                                            </a>
+                                            <a
+                                                href={getSmsUrl(viewVendor?.phone || viewVendor?.whatsapp, msg)}
+                                                className="bg-sky-600 text-white px-5 py-3 rounded-2xl font-black text-[10px] uppercase tracking-[0.2em] shadow-xl hover:bg-sky-700 transition-all flex items-center gap-2"
+                                            >
+                                                <i className="fas fa-comment-sms"></i> SMS
+                                            </a>
+                                        </>
+                                    );
+                                })()}
                             </div>
                             <button onClick={() => setViewingInvoice(null)} className="w-12 h-12 rounded-full flex items-center justify-center text-slate-400 hover:text-red-500 transition-all text-3xl">&times;</button>
                         </header>

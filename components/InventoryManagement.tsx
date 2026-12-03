@@ -14,6 +14,7 @@ import BatchAssetLabelModal from './modals/BatchAssetLabelModal';
 import ScannerModal from './modals/ScannerModal';
 import VendorModal from './modals/VendorModal';
 import { getBranchOptions, matchesBranchFilter, sanitizeFilenamePart } from '../utils/branchUtils';
+import { buildSoldAssetMessage, getSmsUrl, getWhatsAppUrl } from '../utils/messaging';
 
 interface InventoryManagementProps {
     inventory: InventoryItem[];
@@ -1204,6 +1205,26 @@ const InventoryManagement: React.FC<InventoryManagementProps> = ({
                                                             <button onClick={() => { setAllocatingItem(i); setIsAllocationModalOpen(true); }} className="p-2 text-primary hover:bg-primary/5 rounded-xl transition" title="Stock Out / Issue"><i className="fas fa-hand-holding"></i></button>
                                                         )}
                                                         <button onClick={() => { setHistoryItem(i); setIsHistoryModalOpen(true); }} className="p-2 text-slate-400 hover:bg-slate-100 rounded-xl transition" title="Movement History"><i className="fas fa-history"></i></button>
+                                                        {i.assetStatus === AssetStatus.SOLD && (
+                                                            <>
+                                                                <a
+                                                                    href={getWhatsAppUrl(undefined, buildSoldAssetMessage(i))}
+                                                                    target="_blank"
+                                                                    rel="noopener noreferrer"
+                                                                    className="p-2 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 rounded-xl transition"
+                                                                    title="Share Sold Receipt on WhatsApp"
+                                                                >
+                                                                    <i className="fab fa-whatsapp"></i>
+                                                                </a>
+                                                                <a
+                                                                    href={getSmsUrl(undefined, buildSoldAssetMessage(i))}
+                                                                    className="p-2 text-sky-600 hover:bg-sky-50 dark:hover:bg-sky-900/20 rounded-xl transition"
+                                                                    title="Share Sold Receipt via SMS"
+                                                                >
+                                                                    <i className="fas fa-comment-sms"></i>
+                                                                </a>
+                                                            </>
+                                                        )}
                                                         <button onClick={() => {setViewingLabelItem(i); setIsLabelModalOpen(true);}} className="p-2 text-primary hover:bg-primary/10 rounded-xl transition scale-110" title="Print Asset Tag"><i className="fas fa-barcode"></i></button>
                                                         <button onClick={() => { openAssetForm(i); }} className="p-2 text-slate-500 hover:bg-slate-100 rounded-xl transition" title="Edit Master"><i className="fas fa-edit"></i></button>
                                                         <button onClick={() => setItemToDelete(i)} className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-xl transition" title="Delete Asset"><i className="fas fa-trash-alt"></i></button>
