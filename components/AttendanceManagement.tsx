@@ -7,6 +7,7 @@ import { usePayroll } from '../hooks/usePayroll';
 import { logUserAction } from '../utils/auditLogger';
 import { jsPDF } from 'jspdf';
 import SalaryStructureModal from './SalaryStructureModal';
+import AttendanceImportModal from './modals/AttendanceImportModal';
 
 interface AttendanceManagementProps {
     users?: User[];
@@ -109,6 +110,7 @@ const AttendanceManagement: React.FC<AttendanceManagementProps> = ({ users = [],
     const [locationStatus, setLocationStatus] = useState<'idle' | 'fetching' | 'success' | 'failed'>('idle');
     const [editingRecord, setEditingRecord] = useState<AttendanceRecord | null>(null);
     const [salaryUser, setSalaryUser] = useState<User | null>(null);
+    const [isImportModalOpen, setIsImportModalOpen] = useState(false);
     
     // Leaves State
     const [leaveType, setLeaveType] = useState<LeaveType>(LeaveType.CASUAL_LEAVE);
@@ -210,6 +212,22 @@ const AttendanceManagement: React.FC<AttendanceManagementProps> = ({ users = [],
     const handleLeaveAction = (leaveId: string, status: LeaveStatus) => {
         setLeaves(prev => prev.map(l => l.id === leaveId ? { ...l, status, actionBy: user?.name, actionReason: '' } : l));
         logUserAction(realUser || user, `Leave Management: Marked leave ${leaveId} as ${status}`);
+    };
+
+    const handleApplyExcelImport = (recordsToUpsert: AttendanceRecord[], mode: 'all' | 'new_only') => {
+        setAttendance(prev => {
+            const byKey = new Map<string, AttendanceRecord>();
+            prev.forEach(r => byKey.set(`${r.userId}::${r.date}`, r));
+            recordsToUpsert.forEach(r => {
+                const key = `${r.userId}::${r.date}`;
+                if (mode === 'new_only' && byKey.has(key)) return;
+                byKey.set(key, r);
+            });
+            return Array.from(byKey.values()).sort((a, b) => b.date.localeCompare(a.date));
+        });
+        logUserAction(realUser || user, `Excel Attendance Tally Sync: Applied ${recordsToUpsert.length} record(s) (${mode}).`);
+        setIsImportModalOpen(false);
+        alert(`Successfully synced ${recordsToUpsert.length} attendance record(s) into the Attendance Registry.`);
     };
 
     const handleSelfPunch = async () => {
@@ -1119,7 +1137,15 @@ const AttendanceManagement: React.FC<AttendanceManagementProps> = ({ users = [],
                     </h2>
                     <p className="text-slate-500 dark:text-slate-400 mt-1">Manage staff presence, leaves, and salary structures.</p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
+                    {isAdmin && (
+                        <button
+                            onClick={() => setIsImportModalOpen(true)}
+                            className="px-4 py-2 bg-emerald-600 text-white hover:bg-emerald-700 rounded-xl font-bold transition flex items-center gap-2 shadow-lg shadow-emerald-600/20 text-xs uppercase tracking-wider"
+                        >
+                            <i className="fas fa-file-excel"></i> Import / Tally Excel
+                        </button>
+                    )}
                     {onAddStaff && can(Permission.MANAGE_USERS) && (
                         <button onClick={onAddStaff} className="px-4 py-2 bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:hover:bg-emerald-800/50 rounded-xl font-bold transition flex items-center gap-2">
                             <i className="fas fa-user-plus"></i> Add New Staff
@@ -1850,6 +1876,18 @@ const AttendanceManagement: React.FC<AttendanceManagementProps> = ({ users = [],
                         </div>
                     </div>
                 </div>
+            )}
+
+            {/* Excel Attendance Import & Tally Modal */}
+            {isImportModalOpen && (
+                <AttendanceImportModal
+                    onClose={() => setIsImportModalOpen(false)}
+                    users={users}
+                    attendance={attendance}
+                    onApplyImport={handleApplyExcelImport}
+                    defaultMonth={selectedMonth}
+                    defaultYear={selectedYear}
+                />
             )}
 
             {/* Compiled PDF Generator Overlay */}

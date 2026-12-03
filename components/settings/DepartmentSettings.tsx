@@ -1,6 +1,7 @@
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Symptom, User, Ticket } from '../../types';
+import { downloadSampleWorkbook, getCellValue, parseSpreadsheetFile } from '../../utils/excelImport';
 
 interface DepartmentSettingsProps {
     departments: string[];
@@ -18,6 +19,83 @@ const DepartmentSettings: React.FC<DepartmentSettingsProps> = ({ departments, se
     
     const [deptToDelete, setDeptToDelete] = useState<string | null>(null);
     const [symptomToDelete, setSymptomToDelete] = useState<Symptom | null>(null);
+    const [importMessage, setImportMessage] = useState<string | null>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
+    const handleDownloadSample = () => {
+        const rows = symptoms.length > 0
+            ? symptoms.map(s => ({ Department: s.department, Issue: s.name }))
+            : [
+                { Department: 'IT', Issue: 'Laptop Not Booting' },
+                { Department: 'IT', Issue: 'Internet / WiFi Down' },
+                { Department: 'Operations', Issue: 'Printer Paper Jam' },
+                { Department: 'HR', Issue: 'Attendance Correction' }
+            ];
+        downloadSampleWorkbook('Vistaran_Departments_Issues_Sample.xlsx', 'Departments_Issues', rows);
+    };
+
+    const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+
+        try {
+            const rows = await parseSpreadsheetFile(file);
+            if (rows.length === 0) {
+                alert('Uploaded file is empty. Please check the sheet.');
+                return;
+            }
+
+            const existingDeptMap = new Map(departments.map(d => [d.toLowerCase(), d]));
+            const newDepts: string[] = [];
+            const newSymptoms: Symptom[] = [];
+            const existingSymKeys = new Set(symptoms.map(s => `${s.department.toLowerCase()}::${s.name.toLowerCase()}`));
+            let skipped = 0;
+
+            rows.forEach((row, idx) => {
+                const rawDept = getCellValue(row, ['Department', 'Dept', 'Department Name', 'Category']) || selectedDepartment || '';
+                const rawIssue = getCellValue(row, ['Issue', 'Issues', 'Symptom', 'Symptoms', 'Issue Name', 'Issue Type', 'Problem']);
+                const deptTrimmed = rawDept.trim();
+                if (!deptTrimmed) return;
+
+                let canonicalDept = existingDeptMap.get(deptTrimmed.toLowerCase());
+                if (!canonicalDept) {
+                    canonicalDept = deptTrimmed;
+                    existingDeptMap.set(deptTrimmed.toLowerCase(), canonicalDept);
+                    newDepts.push(canonicalDept);
+                }
+
+                if (!rawIssue) return;
+                const issueParts = rawIssue.split(/[;\n]/).map(p => p.trim()).filter(Boolean);
+                issueParts.forEach((issueName, partIdx) => {
+                    const key = `${canonicalDept!.toLowerCase()}::${issueName.toLowerCase()}`;
+                    if (existingSymKeys.has(key)) {
+                        skipped++;
+                        return;
+                    }
+                    existingSymKeys.add(key);
+                    newSymptoms.push({
+                        id: `SYM-${Date.now()}-${idx}-${partIdx}`,
+                        name: issueName,
+                        department: canonicalDept!,
+                    });
+                });
+            });
+
+            if (newDepts.length > 0) {
+                setDepartments(prev => [...prev, ...newDepts].sort());
+                if (!selectedDepartment) setSelectedDepartment(newDepts[0]);
+            }
+            if (newSymptoms.length > 0) {
+                setSymptoms(prev => [...prev, ...newSymptoms]);
+            }
+
+            setImportMessage(`Import complete: ${newDepts.length} new department(s) and ${newSymptoms.length} new issue(s) added${skipped > 0 ? ` (${skipped} duplicates skipped)` : ''}.`);
+        } catch (err) {
+            console.error('Department/Issue Excel import error:', err);
+            alert('Failed to read Excel/CSV file. Please ensure it is a valid .xlsx, .xls, or .csv file.');
+        }
+    };
 
     const handleAddDepartment = (e: React.FormEvent) => {
         e.preventDefault();
@@ -71,13 +149,47 @@ const DepartmentSettings: React.FC<DepartmentSettingsProps> = ({ departments, se
     };
 
     return (
-        <div className="bg-white dark:bg-slate-800 p-6 rounded-lg shadow-md space-y-8">
-             <div>
-                <h3 className="text-xl font-semibold text-slate-700 dark:text-slate-200">Manage Departments & Issues</h3>
-                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                    Add, edit, or remove departments and the specific issues (symptoms) associated with them.
-                </p>
+        <div className="bg-white dark:bg-slate-800 p-6 rounded-lg shadow-md space-y-6">
+             <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+                <div>
+                    <h3 className="text-xl font-semibold text-slate-700 dark:text-slate-200">Manage Departments & Issues</h3>
+                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                        Add, edit, or bulk-import departments and issues (symptoms) from Excel / CSV.
+                    </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                    <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept=".xlsx,.xls,.csv"
+                        onChange={handleImportFile}
+                        className="hidden"
+                    />
+                    <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs px-4 py-2.5 rounded-lg shadow transition flex items-center gap-2"
+                    >
+                        <i className="fas fa-file-excel"></i>
+                        Import Excel / CSV
+                    </button>
+                    <button
+                        type="button"
+                        onClick={handleDownloadSample}
+                        className="bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-semibold text-xs px-4 py-2.5 rounded-lg transition flex items-center gap-2"
+                    >
+                        <i className="fas fa-download"></i>
+                        Export / Sample Excel
+                    </button>
+                </div>
             </div>
+
+            {importMessage && (
+                <div className="bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 px-4 py-3 rounded-xl text-xs font-semibold flex justify-between items-center">
+                    <span><i className="fas fa-check-circle mr-2"></i>{importMessage}</span>
+                    <button onClick={() => setImportMessage(null)} className="text-emerald-600 hover:text-emerald-800 font-bold ml-4">&times;</button>
+                </div>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
                 {/* Department List */}
