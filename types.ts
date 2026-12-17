@@ -320,12 +320,14 @@ export interface ReceivingChallanItem {
     quantity: number;
     unit: string;
     remarks?: string;
+    addedAt?: string;
 }
 
 export interface ReceivingChallan {
     id: string; 
     vendorId: string;
     dateReceived: string;
+    lastUpdated?: string;
     receivedByUserId: string;
     items: ReceivingChallanItem[];
     notes?: string;
@@ -396,6 +398,7 @@ export interface ReimbursementRequest {
     userId: string;
     userName: string;
     date: string;
+    lastUpdated?: string;
     category: string;
     amount: number;
     purpose: string;

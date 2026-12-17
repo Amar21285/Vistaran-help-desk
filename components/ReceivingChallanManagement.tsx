@@ -7,6 +7,7 @@ import Logo from './icons/Logo';
 // @ts-ignore
 import html2pdf from 'html2pdf.js';
 import { useSettings } from '../hooks/useSettings';
+import { formatEntryDateTime, formatLongDateTime } from '../utils/formatters';
 
 const TRANSACTION_PURPOSES = [
     "Repair ke liye", 
@@ -69,7 +70,8 @@ const ReceivingChallanManagement: React.FC<ReceivingChallanManagementProps> = ({
             description: newItemDesc, 
             quantity: isNaN(newItemQty) ? 0 : newItemQty, 
             unit: newItemUnit,
-            remarks: newItemRemarks 
+            remarks: newItemRemarks,
+            addedAt: new Date().toISOString()
         }]);
         setNewItemDesc(''); 
         setNewItemQty(1);
@@ -94,22 +96,24 @@ const ReceivingChallanManagement: React.FC<ReceivingChallanManagementProps> = ({
         }
         setReceivedByUserId(challan.receivedByUserId);
         setNotes(challan.notes || '');
-        setItems([...challan.items]);
+        setItems(challan.items.map(it => ({ ...it, addedAt: it.addedAt || challan.dateReceived })));
         setIsCreateModalOpen(true);
     };
 
     const exportCSV = () => {
-        const headers = ["Challan ID", "Vendor", "Date", "Receiver", "Purpose", "Items Count", "Remarks"];
+        const headers = ["Challan ID", "Vendor", "Date & Time", "Last Updated", "Receiver", "Purpose", "Items Count", "Items With Entry Date", "Remarks"];
         const rows = filteredChallans.map(c => [
             c.id,
             vendors.find(v => v.id === c.vendorId)?.name || 'Unknown',
-            new Date(c.dateReceived).toLocaleDateString(),
+            formatEntryDateTime(c.dateReceived),
+            c.lastUpdated ? formatEntryDateTime(c.lastUpdated) : 'N/A',
             users.find(u => u.id === c.receivedByUserId)?.name || 'Unknown',
             c.purpose || 'N/A',
             c.items.length.toString(),
+            c.items.map(it => `${it.description} (${it.quantity} ${it.unit}) [${formatEntryDateTime(it.addedAt, c.dateReceived)}]`).join(' | '),
             (c.notes || '').replace(/\n/g, ' ')
         ]);
-        const csvContent = [headers.join(","), ...rows.map(r => r.map(cell => `"${cell}"`).join(","))].join("\n");
+        const csvContent = [headers.join(","), ...rows.map(r => r.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(","))].join("\n");
         const blob = new Blob(["\ufeff" + csvContent], { type: 'text/csv;charset=utf-8;' });
         const link = document.createElement("a");
         link.href = URL.createObjectURL(blob);
@@ -126,20 +130,37 @@ const ReceivingChallanManagement: React.FC<ReceivingChallanManagementProps> = ({
 
     const handleSaveChallan = () => {
         if (!isAdmin || !selectedVendorId || items.length === 0 || !user) return;
+        const nowIso = new Date().toISOString();
 
         if (editingChallan) {
-            const updated = { ...editingChallan, vendorId: selectedVendorId, purpose: isCustomPurpose ? customPurposeName : selectedPurpose, receivedByUserId, items, notes };
+            const stampedItems = items.map(it => ({
+                ...it,
+                addedAt: it.addedAt || nowIso
+            }));
+            const updated: ReceivingChallan = {
+                ...editingChallan,
+                vendorId: selectedVendorId,
+                purpose: isCustomPurpose ? customPurposeName : selectedPurpose,
+                receivedByUserId,
+                items: stampedItems,
+                notes,
+                lastUpdated: nowIso
+            };
             setChallans(prev => prev.map(c => c.id === editingChallan.id ? updated : c));
             logUserAction(realUser || user, `Updated Receipt ${editingChallan.id}`);
         } else {
             const id = `CHN-${new Date().getFullYear()}-${(challans.length + 1).toString().padStart(4, '0')}`;
+            const stampedItems = items.map(it => ({
+                ...it,
+                addedAt: it.addedAt || nowIso
+            }));
             setChallans(prev => [{ 
                 id, 
                 vendorId: selectedVendorId, 
                 purpose: isCustomPurpose ? customPurposeName : selectedPurpose, 
-                dateReceived: new Date().toISOString(), 
+                dateReceived: nowIso, 
                 receivedByUserId: receivedByUserId, 
-                items, 
+                items: stampedItems, 
                 notes 
             }, ...prev]);
             logUserAction(realUser || user, `Created Receipt ${id}`);
@@ -201,7 +222,14 @@ const ReceivingChallanManagement: React.FC<ReceivingChallanManagementProps> = ({
                                 <tr key={c.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/20 transition-colors group">
                                     <td className="px-6 py-4 whitespace-nowrap">
                                         <p className="font-mono font-black text-primary text-xs">{c.id}</p>
-                                        <p className="text-[10px] text-slate-400 mt-0.5">{new Date(c.dateReceived).toLocaleDateString()}</p>
+                                        <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
+                                            {formatEntryDateTime(c.dateReceived)}
+                                        </p>
+                                        {c.lastUpdated && (
+                                            <p className="text-[9px] font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                                                Updated: {formatEntryDateTime(c.lastUpdated)}
+                                            </p>
+                                        )}
                                     </td>
                                     <td className="px-6 py-4 text-sm font-bold text-slate-700 dark:text-slate-200 uppercase">{vendors.find(v => v.id === c.vendorId)?.name}</td>
                                     <td className="px-6 py-4 text-[10px] font-black uppercase text-slate-500">{c.purpose}</td>
@@ -284,17 +312,24 @@ const ReceivingChallanManagement: React.FC<ReceivingChallanManagementProps> = ({
                             </div>
 
                             <div className="p-8 bg-primary/5 rounded-[35px] border-2 border-primary/20 space-y-6">
-                                <div className="flex justify-between items-center mb-2 px-1">
-                                    <h4 className="text-[10px] font-black uppercase text-primary tracking-widest">Item Detail Engine</h4>
+                                <div className="flex flex-wrap justify-between items-center gap-2 mb-2 px-1">
+                                    <div className="flex items-center gap-3">
+                                        <h4 className="text-[10px] font-black uppercase text-primary tracking-widest">Item Detail Engine</h4>
+                                        <span className="text-[9px] font-black text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/50 px-3 py-1 rounded-full border border-emerald-200 dark:border-emerald-800 flex items-center gap-1.5">
+                                            <i className="fas fa-clock"></i> Auto Entry Date & Time: {formatEntryDateTime(new Date().toISOString())}
+                                        </span>
+                                    </div>
                                     <button 
                                         type="button"
                                         onClick={() => {
+                                            const nowIso = new Date().toISOString();
                                             const mockItems = Array.from({ length: 25 }, (_, i) => ({
                                                 id: `ITEM-${Date.now()}-${i}`,
                                                 description: `Test Item ${i + 1} - High Precision Component`,
                                                 quantity: Math.floor(Math.random() * 10) + 1,
                                                 unit: 'Nos',
-                                                remarks: 'Standard verification passed'
+                                                remarks: 'Standard verification passed',
+                                                addedAt: nowIso
                                             }));
                                             setItems(mockItems);
                                         }}
@@ -323,7 +358,7 @@ const ReceivingChallanManagement: React.FC<ReceivingChallanManagementProps> = ({
                                         <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1 block ml-1">Remarks (Repair, Demo, etc.)</label>
                                         <div className="flex gap-2">
                                             <input value={newItemRemarks} onChange={e => setNewItemRemarks(e.target.value)} placeholder="Condition / Note..." className="flex-1 p-4 border-2 border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 font-medium text-xs outline-none shadow-sm focus:border-primary transition-all" />
-                                            <button onClick={handleAddItem} className="bg-primary text-white p-4 rounded-xl shadow-xl hover:bg-primary-hover active:scale-95 transition-all"><i className="fas fa-plus"></i></button>
+                                            <button type="button" onClick={handleAddItem} className="bg-primary text-white p-4 rounded-xl shadow-xl hover:bg-primary-hover active:scale-95 transition-all" title="Add Item with Auto Date & Time"><i className="fas fa-plus"></i></button>
                                         </div>
                                     </div>
                                 </div>
@@ -332,7 +367,13 @@ const ReceivingChallanManagement: React.FC<ReceivingChallanManagementProps> = ({
                                     {items.map(i => (
                                         <div key={i.id} className="flex flex-col md:flex-row justify-between items-start md:items-center p-5 bg-white dark:bg-slate-800 rounded-2xl border-2 border-slate-100 dark:border-slate-700 shadow-sm animate-in fade-in slide-in-from-left-2 transition-all">
                                             <div className="flex-1 min-w-0">
-                                                <p className="font-black text-sm uppercase text-slate-800 dark:text-slate-100 truncate">{i.description}</p>
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <p className="font-black text-sm uppercase text-slate-800 dark:text-slate-100 truncate">{i.description}</p>
+                                                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-black bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                                                        <i className="fas fa-clock text-[8px]"></i>
+                                                        {formatEntryDateTime(i.addedAt, editingChallan?.dateReceived)}
+                                                    </span>
+                                                </div>
                                                 <p className="text-[10px] font-bold text-slate-400 uppercase mt-1">Remark: <span className="text-primary italic">{i.remarks || 'No specific notes'}</span></p>
                                             </div>
                                             <div className="flex items-center gap-6 mt-3 md:mt-0 shrink-0">
@@ -396,7 +437,14 @@ const ReceivingChallanManagement: React.FC<ReceivingChallanManagementProps> = ({
                                                 <p className="text-[9px] font-black uppercase text-slate-400 mb-0.5 tracking-[0.2em]">Acknowledgement ID</p>
                                                 <p className="text-3xl font-black font-mono leading-none">{viewingChallan.id}</p>
                                             </div>
-                                            <p className="mt-4 text-xs font-black uppercase tracking-widest text-slate-900 underline underline-offset-4 decoration-2">Date: {new Date(viewingChallan.dateReceived).toLocaleDateString('en-IN', { dateStyle: 'long' })}</p>
+                                            <p className="mt-4 text-xs font-black uppercase tracking-widest text-slate-900 underline underline-offset-4 decoration-2">
+                                                Date: {formatLongDateTime(viewingChallan.dateReceived)}
+                                            </p>
+                                            {viewingChallan.lastUpdated && (
+                                                <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                                    Last Modified: {formatLongDateTime(viewingChallan.lastUpdated)}
+                                                </p>
+                                            )}
                                         </div>
                                     </div>
 
@@ -418,9 +466,12 @@ const ReceivingChallanManagement: React.FC<ReceivingChallanManagementProps> = ({
                                             <Logo className="h-16 w-auto grayscale brightness-0" />
                                             <div>
                                                 <h1 className="text-5xl font-black uppercase tracking-tighter text-primary">Inward Registry</h1>
-                                                <div className="flex gap-4 mt-2">
+                                                <div className="flex flex-wrap gap-3 mt-2">
                                                     <span className="bg-slate-900 text-white px-3 py-1 text-[10px] font-black uppercase tracking-widest rounded-md">ID: {viewingChallan.id}</span>
-                                                    <span className="bg-slate-100 text-slate-500 px-3 py-1 text-[10px] font-black uppercase tracking-widest rounded-md">Date: {new Date(viewingChallan.dateReceived).toLocaleDateString()}</span>
+                                                    <span className="bg-slate-100 text-slate-600 px-3 py-1 text-[10px] font-black uppercase tracking-widest rounded-md">Date: {formatEntryDateTime(viewingChallan.dateReceived)}</span>
+                                                    {viewingChallan.lastUpdated && (
+                                                        <span className="bg-emerald-50 text-emerald-700 px-3 py-1 text-[10px] font-black uppercase tracking-widest rounded-md">Updated: {formatEntryDateTime(viewingChallan.lastUpdated)}</span>
+                                                    )}
                                                 </div>
                                             </div>
                                         </div>
@@ -453,6 +504,7 @@ const ReceivingChallanManagement: React.FC<ReceivingChallanManagementProps> = ({
                                     <tr>
                                         <th className="p-4 text-left w-12 rounded-l-xl">#</th>
                                         <th className="p-4 text-left">Description of Goods</th>
+                                        <th className="p-4 text-left">Entry Date & Time</th>
                                         <th className="p-4 text-center">Unit</th>
                                         <th className="p-4 text-right rounded-r-xl">Quantity</th>
                                     </tr>
@@ -464,6 +516,9 @@ const ReceivingChallanManagement: React.FC<ReceivingChallanManagementProps> = ({
                                             <td className="p-4">
                                                 <p className="font-black uppercase text-sm text-slate-800">{i.description}</p>
                                                 {i.remarks && <p className="text-[9px] font-bold text-primary italic mt-1 uppercase">Remark: {i.remarks}</p>}
+                                            </td>
+                                            <td className="p-4 text-[11px] font-bold text-slate-600 whitespace-nowrap">
+                                                {formatEntryDateTime(i.addedAt, viewingChallan.dateReceived)}
                                             </td>
                                             <td className="p-4 text-center text-xs font-bold text-slate-600 uppercase">{i.unit}</td>
                                             <td className="p-4 text-right font-black text-sm text-slate-900">{i.quantity}</td>

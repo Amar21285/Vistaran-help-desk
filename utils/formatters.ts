@@ -18,3 +18,28 @@ export const numberToWords = (num: number): string => {
     
     return str.trim() + ' Only';
 };
+
+/**
+ * Formats an ISO timestamp into a readable Indian date & 12-hour time string (e.g. "17 Dec 2026, 04:36 PM").
+ */
+export const formatEntryDateTime = (isoOrDate?: string, fallbackIso?: string): string => {
+    const raw = isoOrDate || fallbackIso;
+    if (!raw) return 'N/A';
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return raw;
+    const datePart = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    const timePart = d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+    return `${datePart}, ${timePart}`;
+};
+
+/**
+ * Formats an ISO timestamp into long Indian date + time (e.g. "17 December 2026 • 04:36 PM").
+ */
+export const formatLongDateTime = (isoOrDate?: string): string => {
+    if (!isoOrDate) return 'N/A';
+    const d = new Date(isoOrDate);
+    if (Number.isNaN(d.getTime())) return isoOrDate;
+    const datePart = d.toLocaleDateString('en-IN', { dateStyle: 'long' });
+    const timePart = d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+    return `${datePart} • ${timePart}`;
+};

@@ -6,6 +6,7 @@ import { logUserAction } from '../utils/auditLogger';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import Logo from './icons/Logo';
+import { formatEntryDateTime, formatLongDateTime } from '../utils/formatters';
 
 interface ReimbursementManagementProps {
     users: User[];
@@ -87,6 +88,7 @@ const ReimbursementManagement: React.FC<ReimbursementManagementProps> = ({ users
         if (!payeeName || !amount || !purpose || !finalCategory) return;
 
         if (editingRequest) {
+            const nowIso = new Date().toISOString();
             const updatedRequests = requests.map(r => 
                 r.id === editingRequest.id 
                     ? { 
@@ -95,7 +97,8 @@ const ReimbursementManagement: React.FC<ReimbursementManagementProps> = ({ users
                         userName: payeeName, 
                         category: finalCategory, 
                         amount: parseFloat(amount), 
-                        purpose 
+                        purpose,
+                        lastUpdated: nowIso
                     } 
                     : r
             );
@@ -218,7 +221,10 @@ const ReimbursementManagement: React.FC<ReimbursementManagementProps> = ({ users
                                 <tr key={req.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/20 transition-colors group">
                                     <td className="px-6 py-4 whitespace-nowrap">
                                         <p className="font-mono text-[10px] font-bold text-primary">{req.id}</p>
-                                        <p className="text-[10px] text-slate-400">{new Date(req.date).toLocaleDateString()}</p>
+                                        <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">{formatEntryDateTime(req.date)}</p>
+                                        {req.lastUpdated && (
+                                            <p className="text-[9px] font-bold text-emerald-600 dark:text-emerald-400">Updated: {formatEntryDateTime(req.lastUpdated)}</p>
+                                        )}
                                     </td>
                                     <td className="px-6 py-4 whitespace-nowrap font-bold text-slate-800 dark:text-slate-200 uppercase text-xs">{req.userName}</td>
                                     <td className="px-6 py-4">
@@ -285,6 +291,17 @@ const ReimbursementManagement: React.FC<ReimbursementManagementProps> = ({ users
                             <button onClick={() => setIsFormModalOpen(false)} className="text-slate-400 hover:text-red-500 text-3xl transition">&times;</button>
                         </header>
                         <form onSubmit={handleSaveRequest} className="p-8 space-y-6">
+                            <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 px-4 py-3 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                                <span className="flex items-center gap-2">
+                                    <i className="fas fa-clock"></i>
+                                    Entry Date & Time: {formatEntryDateTime(editingRequest?.date || new Date().toISOString())}
+                                </span>
+                                {editingRequest && (
+                                    <span className="text-indigo-600 dark:text-indigo-300">
+                                        Update Stamp: {formatEntryDateTime(new Date().toISOString())}
+                                    </span>
+                                )}
+                            </div>
                             {isAdmin && (
                                 <div className="grid grid-cols-1 gap-4">
                                     <div>
@@ -385,7 +402,14 @@ const ReimbursementManagement: React.FC<ReimbursementManagementProps> = ({ users
                                         <p className="text-[9px] font-black uppercase text-slate-400 mb-0.5 tracking-[0.2em]">Voucher ID</p>
                                         <p className="text-3xl font-black font-mono leading-none">{viewingRequest.id}</p>
                                     </div>
-                                    <p className="mt-4 text-xs font-black uppercase tracking-widest text-slate-900 underline underline-offset-4 decoration-2">Date: {new Date(viewingRequest.date).toLocaleDateString('en-IN', { dateStyle: 'long' })}</p>
+                                    <p className="mt-4 text-xs font-black uppercase tracking-widest text-slate-900 underline underline-offset-4 decoration-2">
+                                        Date: {formatLongDateTime(viewingRequest.date)}
+                                    </p>
+                                    {viewingRequest.lastUpdated && (
+                                        <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                                            Last Modified: {formatLongDateTime(viewingRequest.lastUpdated)}
+                                        </p>
+                                    )}
                                 </div>
                             </div>
 
@@ -405,10 +429,14 @@ const ReimbursementManagement: React.FC<ReimbursementManagementProps> = ({ users
                             <div className="space-y-10">
                                 <div>
                                     <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b-2 border-slate-100 pb-3 mb-4">Transaction Specification</p>
-                                    <div className="grid grid-cols-2 gap-8">
+                                    <div className="grid grid-cols-3 gap-6">
                                         <div>
                                             <p className="text-[9px] font-black text-slate-400 uppercase">Expense Category</p>
                                             <p className="text-sm font-black text-slate-800 uppercase mt-1">{viewingRequest.category}</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-[9px] font-black text-slate-400 uppercase">Entry Date & Time</p>
+                                            <p className="text-sm font-black text-slate-800 mt-1">{formatEntryDateTime(viewingRequest.date)}</p>
                                         </div>
                                         <div>
                                             <p className="text-[9px] font-black text-slate-400 uppercase">Purpose of Payment</p>
