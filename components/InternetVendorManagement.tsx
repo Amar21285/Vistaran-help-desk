@@ -4,6 +4,7 @@ import { InternetVendor, Role, InventoryItem } from '../types';
 import { useAuth } from '../hooks/useAuth';
 import { logUserAction } from '../utils/auditLogger';
 import { buildIspAlertMessage, buildIspBatchAlertMessage, getSmsUrl, getWhatsAppUrl } from '../utils/messaging';
+import { formatEntryDateTime } from '../utils/formatters';
 
 interface InternetVendorManagementProps {
     inventory?: InventoryItem[];
@@ -39,6 +40,7 @@ const InternetVendorManagement: React.FC<InternetVendorManagementProps> = ({ inv
     const handleSave = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         const formData = new FormData(e.currentTarget);
+        const nowIso = new Date().toISOString();
         const data = {
             name: formData.get('name') as string,
             planName: formData.get('plan') as string,
@@ -50,10 +52,20 @@ const InternetVendorManagement: React.FC<InternetVendorManagementProps> = ({ inv
         };
 
         if (editingVendor) {
-            setVendors(prev => prev.map(v => v.id === editingVendor.id ? { ...v, ...data } : v));
+            setVendors(prev => prev.map(v => v.id === editingVendor.id ? {
+                ...v,
+                ...data,
+                createdAt: v.createdAt || nowIso,
+                lastUpdated: nowIso
+            } : v));
             logUserAction(realUser || user, `Updated ISP connection: ${data.name}`);
         } else {
-            const newVendor: InternetVendor = { id: `IV-${Date.now()}`, ...data };
+            const newVendor: InternetVendor = {
+                id: `IV-${Date.now()}`,
+                ...data,
+                createdAt: nowIso,
+                lastUpdated: nowIso
+            };
             setVendors(prev => [newVendor, ...prev]);
             logUserAction(realUser || user, `Onboarded new ISP: ${data.name}`);
         }
@@ -61,9 +73,17 @@ const InternetVendorManagement: React.FC<InternetVendorManagementProps> = ({ inv
     };
 
     const exportCSV = () => {
-        const headers = ["ISP Corporate Name", "Plan Designation", "Cycle Rate", "Customer ID / Account No", "Expiration Date"];
-        const rows = vendors.map(v => [v.name, v.planName, v.amount.toString(), v.customerID || 'N/A', v.expiryDate]);
-        const csvContent = [headers.join(","), ...rows.map(r => r.map(c => `"${c}"`).join(","))].join("\n");
+        const headers = ["ISP Corporate Name", "Plan Designation", "Cycle Rate", "Customer ID / Account No", "Expiration Date", "Entry Date & Time", "Last Updated"];
+        const rows = vendors.map(v => [
+            v.name,
+            v.planName,
+            v.amount.toString(),
+            v.customerID || 'N/A',
+            v.expiryDate,
+            v.createdAt ? formatEntryDateTime(v.createdAt) : 'N/A',
+            v.lastUpdated ? formatEntryDateTime(v.lastUpdated) : 'N/A'
+        ]);
+        const csvContent = [headers.join(","), ...rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(","))].join("\n");
         const blob = new Blob(["\ufeff" + csvContent], { type: 'text/csv;charset=utf-8;' });
         const link = document.createElement("a");
         link.href = URL.createObjectURL(blob);
@@ -198,7 +218,22 @@ const InternetVendorManagement: React.FC<InternetVendorManagementProps> = ({ inv
                                             {status.type === 'critical' && <i className="fas fa-triangle-exclamation text-rose-500 animate-pulse text-[10px]"></i>}
                                             {v.name}
                                         </p>
-                                        <p className="text-[9px] text-slate-400 uppercase font-bold mt-1 tracking-tighter">CID/ACC: {v.customerID || 'UNASSIGNED'}</p>
+                                        <p className="text-[9px] text-slate-400 uppercase font-bold mt-1 tracking-tighter">CID/ACC: {v.customerID || 'UNASSIGNED'} • PLAN: {v.planName}</p>
+                                        {(v.createdAt || v.lastUpdated) && (
+                                            <div className="flex flex-wrap gap-2 mt-1.5">
+                                                {v.createdAt && (
+                                                    <span className="inline-flex items-center gap-1 text-[9px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-900 px-2 py-0.5 rounded-full">
+                                                        <i className="fas fa-clock text-[8px] text-primary"></i>
+                                                        Entry: {formatEntryDateTime(v.createdAt)}
+                                                    </span>
+                                                )}
+                                                {v.lastUpdated && (
+                                                    <span className="inline-flex items-center gap-1 text-[9px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full">
+                                                        Updated: {formatEntryDateTime(v.lastUpdated)}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        )}
                                     </td>
                                     <td className="px-6 py-4">
                                         <p className="font-black text-sm text-slate-800 dark:text-white">₹{v.amount.toLocaleString()}</p>
@@ -258,6 +293,17 @@ const InternetVendorManagement: React.FC<InternetVendorManagementProps> = ({ inv
                             <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-red-500 text-3xl transition-all">&times;</button>
                         </header>
                         <form onSubmit={handleSave} className="p-8 space-y-8">
+                            <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 px-4 py-3 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                                <span className="flex items-center gap-2">
+                                    <i className="fas fa-clock"></i>
+                                    Entry Date & Time: {formatEntryDateTime(editingVendor?.createdAt || new Date().toISOString())}
+                                </span>
+                                {editingVendor && (
+                                    <span className="text-indigo-600 dark:text-indigo-300">
+                                        Update Stamp: {formatEntryDateTime(new Date().toISOString())}
+                                    </span>
+                                )}
+                            </div>
                             <div className="space-y-6">
                                 <div>
                                     <label className="block text-[10px] font-black uppercase text-slate-400 mb-2 tracking-widest ml-1">ISP Corporate Name</label>

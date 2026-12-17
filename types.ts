@@ -415,6 +415,8 @@ export interface InternetVendor {
     expiryDate: string;
     billingCycle: string;
     customerID?: string;
+    createdAt?: string;
+    lastUpdated?: string;
 }
 
 export enum LeaveStatus {
