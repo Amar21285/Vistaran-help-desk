@@ -524,29 +524,3 @@ export interface AmcWarrantyReminder {
     updatedAt?: string;
 }
 
-export enum AmcCategory {
-    CCTV_AMC = 'CCTV AMC Expiry',
-    COMPUTER_WARRANTY = 'Computer Warranty',
-    PRINTER_WARRANTY = 'Printer Warranty',
-    SERVER_WARRANTY = 'Server Warranty',
-    ANTIVIRUS = 'Antivirus Expiry',
-    DOMAIN_SSL = 'Domain & SSL Expiry',
-}
-
-export interface AmcWarrantyReminder {
-    id: string;
-    category: AmcCategory;
-    title: string;
-    referenceId?: string; // Serial No / Asset Tag / Domain name
-    branch?: string;
-    vendorName?: string;
-    vendorPhone?: string;
-    startDate?: string;
-    expiryDate: string; // YYYY-MM-DD
-    remindDaysBefore: number; // default 30
-    cost?: number;
-    notes?: string;
-    lastRenewedDate?: string;
-    createdAt: string;
-    updatedAt?: string;
-}
