@@ -1,11 +1,13 @@
 
 import React, { useState, useMemo } from 'react';
-import { User, Role, Technician, AttendanceStatus, Ticket, TicketStatus, InventoryItem, ReceivingChallan, Invoice, Vendor, PurchaseOrder, PurchaseOrderStatus, InternetVendor, AttendanceRecord, ReimbursementRequest, AssetStatus, AmcWarrantyReminder, AppNotification } from '../types';
+import { User, Role, Technician, AttendanceStatus, Ticket, TicketStatus, InventoryItem, ReceivingChallan, Invoice, Vendor, PurchaseOrder, PurchaseOrderStatus, InternetVendor, AttendanceRecord, ReimbursementRequest, AssetStatus, AmcWarrantyReminder, AppNotification, MaintenanceTask } from '../types';
 import { jsPDF } from 'jspdf';
 import { getBranchOptions, getItemBranchLocation, matchesBranchFilter, sanitizeFilenamePart } from '../utils/branchUtils';
 import AnalyticsOverview from './analytics/AnalyticsOverview';
 import AmcWarrantyPanel from './analytics/AmcWarrantyPanel';
+import PreventiveMaintenancePanel from './analytics/PreventiveMaintenancePanel';
 import { getAmcStatus } from '../utils/amcReminders';
+import { getDaysUntilDate } from '../utils/automation';
 
 interface ReportsProps {
     tickets: Ticket[];
@@ -24,6 +26,8 @@ interface ReportsProps {
     setAmcReminders?: (val: AmcWarrantyReminder[] | ((prev: AmcWarrantyReminder[]) => AmcWarrantyReminder[])) => void;
     notifications?: AppNotification[];
     onNotifyAdmin?: (newNotifications: AppNotification[]) => void;
+    maintenanceTasks?: MaintenanceTask[];
+    setMaintenanceTasks?: (val: MaintenanceTask[] | ((prev: MaintenanceTask[]) => MaintenanceTask[])) => void;
 }
 
 type ReportTab = 'tickets' | 'attendance' | 'lowStock' | 'inventory' | 'vendors' | 'receiving' | 'outward' | 'purchase-orders' | 'petty-cash' | 'internet' | 'automation';
@@ -50,9 +54,18 @@ const Reports: React.FC<ReportsProps> = ({
     amcReminders = [],
     setAmcReminders,
     notifications = [],
-    onNotifyAdmin
+    onNotifyAdmin,
+    maintenanceTasks = [],
+    setMaintenanceTasks
 }) => {
-    const [sectionView, setSectionView] = useState<'analytics' | 'amc' | 'detailed'>('analytics');
+    const [sectionView, setSectionView] = useState<'analytics' | 'amc' | 'maintenance' | 'detailed'>('analytics');
+    const [localMaintenance, setLocalMaintenance] = useState<MaintenanceTask[]>(maintenanceTasks);
+    const activeMaintenance = setMaintenanceTasks ? maintenanceTasks : localMaintenance;
+    const handleSetMaintenance = setMaintenanceTasks || setLocalMaintenance;
+    const maintenanceAlertCount = useMemo(
+        () => activeMaintenance.filter(t => getDaysUntilDate(t.nextDueDate) <= (t.remindDaysBefore || 7)).length,
+        [activeMaintenance]
+    );
     const [localAmcReminders, setLocalAmcReminders] = useState<AmcWarrantyReminder[]>(amcReminders);
     const activeAmcReminders = setAmcReminders ? amcReminders : localAmcReminders;
     const handleSetAmcReminders = setAmcReminders || setLocalAmcReminders;
@@ -651,6 +664,22 @@ const Reports: React.FC<ReportsProps> = ({
                     )}
                 </button>
                 <button
+                    onClick={() => setSectionView('maintenance')}
+                    className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition ${
+                        sectionView === 'maintenance'
+                            ? 'bg-[#0B1F3A] text-white shadow-md'
+                            : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50'
+                    }`}
+                >
+                    <i className="fas fa-screwdriver-wrench"></i>
+                    Preventive Maintenance
+                    {maintenanceAlertCount > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-500 text-slate-950 leading-none">
+                            {maintenanceAlertCount}
+                        </span>
+                    )}
+                </button>
+                <button
                     onClick={() => setSectionView('detailed')}
                     className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition ${
                         sectionView === 'detailed'
@@ -680,6 +709,15 @@ const Reports: React.FC<ReportsProps> = ({
                     setReminders={handleSetAmcReminders}
                     notifications={notifications}
                     onNotifyAdmin={onNotifyAdmin}
+                    branches={amcBranches}
+                />
+            )}
+
+            {sectionView === 'maintenance' && (
+                <PreventiveMaintenancePanel
+                    tasks={activeMaintenance}
+                    setTasks={handleSetMaintenance}
+                    technicians={technicians}
                     branches={amcBranches}
                 />
             )}

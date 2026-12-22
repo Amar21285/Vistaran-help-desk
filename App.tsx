@@ -27,8 +27,9 @@ import InternetVendorManagement from './components/InternetVendorManagement';
 import { PwaInstallPrompt } from './components/PwaInstallPrompt';
 import { PwaUpdateReload } from './components/PwaUpdateReload';
 import { USERS, TICKETS, TECHNICIANS, SYMPTOMS, FILES, TICKET_TEMPLATES, INVENTORY, VENDORS, INTERNET_VENDORS } from './constants';
-import { User, Ticket, ManagedFile, Technician, Symptom, TicketTemplate, InventoryItem, Vendor, ReceivingChallan, Invoice, PurchaseOrder, AppNotification, Permission, AttendanceRecord, ReimbursementRequest, InternetVendor, LeaveRequest, AmcWarrantyReminder, Role } from './types';
+import { User, Ticket, ManagedFile, Technician, Symptom, TicketTemplate, InventoryItem, Vendor, ReceivingChallan, Invoice, PurchaseOrder, AppNotification, Permission, AttendanceRecord, ReimbursementRequest, InternetVendor, LeaveRequest, AmcWarrantyReminder, MaintenanceTask, Role } from './types';
 import { buildAdminExpiryNotifications } from './utils/amcReminders';
+import { buildMaintenanceAdminNotifications, computeAutoEscalations } from './utils/automation';
 import { logUserAction } from './utils/auditLogger';
 
 interface ModalAction {
@@ -108,6 +109,7 @@ const AppContent: React.FC = () => {
     const [allLeaves, setAllLeaves] = useLocalStorage<LeaveRequest[]>('vistaran-helpdesk-leaves', []);
     const [allInternetVendors, setAllInternetVendors] = useLocalStorage<InternetVendor[]>('vistaran-internet-vendors', INTERNET_VENDORS);
     const [allAmcReminders, setAllAmcReminders] = useLocalStorage<AmcWarrantyReminder[]>('vistaran-helpdesk-amc-reminders', []);
+    const [allMaintenanceTasks, setAllMaintenanceTasks] = useLocalStorage<MaintenanceTask[]>('vistaran-helpdesk-maintenance-tasks', []);
     const [notifications, setNotifications] = useLocalStorage<AppNotification[]>('vistaran-helpdesk-notifications', []);
     
     const [allDepartments, setAllDepartments] = useLocalStorage<string[]>('vistaran-helpdesk-departments', ['IT', 'Operations', 'HR', 'Accounts', 'Staff']);
@@ -147,6 +149,7 @@ const AppContent: React.FC = () => {
                         if (payload.reimbursements) setAllReimbursements(payload.reimbursements);
                         if (payload['internet-vendors']) setAllInternetVendors(payload['internet-vendors']);
                         if (payload['amc-reminders']) setAllAmcReminders(payload['amc-reminders']);
+                        if (payload['maintenance-tasks']) setAllMaintenanceTasks(payload['maintenance-tasks']);
                     }
                     break;
                 case 'tickets': setAllTickets(payload); break;
@@ -167,6 +170,7 @@ const AppContent: React.FC = () => {
                 case 'reimbursements': setAllReimbursements(payload); break;
                 case 'internet-vendors': setAllInternetVendors(payload); break;
                 case 'amc-reminders': setAllAmcReminders(payload); break;
+                case 'maintenance-tasks': setAllMaintenanceTasks(payload); break;
             }
         };
 
@@ -182,7 +186,7 @@ const AppContent: React.FC = () => {
         setAllTickets, setAllUsers, setAllInventory, setAllVendors, 
         setAllChallans, setAllInvoices, setAllPurchaseOrders, setAllTechnicians, 
         setAllDepartments, setNotifications, setAllFiles, setAllSymptoms, 
-        setAllTemplates, setAllAttendance, setAllLeaves, setAllReimbursements, setAllInternetVendors, setAllAmcReminders
+        setAllTemplates, setAllAttendance, setAllLeaves, setAllReimbursements, setAllInternetVendors, setAllAmcReminders, setAllMaintenanceTasks
     ]);
 
     // Wrapped setters to emit updates
@@ -200,6 +204,13 @@ const AppContent: React.FC = () => {
             return next;
         });
     }, [setAllAmcReminders]);
+    const syncSetAllMaintenanceTasks = useCallback((val: MaintenanceTask[] | ((prev: MaintenanceTask[]) => MaintenanceTask[])) => {
+        setAllMaintenanceTasks(prev => {
+            const next = typeof val === 'function' ? val(prev) : val;
+            socketService.emitUpdate('maintenance-tasks', next);
+            return next;
+        });
+    }, [setAllMaintenanceTasks]);
 
     // Auto-notify Admin in the TopNav bell before AMC / Warranty expiry
     useEffect(() => {
@@ -213,6 +224,37 @@ const AppContent: React.FC = () => {
             });
         }
     }, [user, allAmcReminders, notifications, syncSetNotifications]);
+
+    // Auto-notify Admin before Preventive Maintenance due date
+    useEffect(() => {
+        if (!user || user.role !== Role.ADMIN) return;
+        if (!allMaintenanceTasks || allMaintenanceTasks.length === 0) return;
+        const freshAlerts = buildMaintenanceAdminNotifications(allMaintenanceTasks, notifications);
+        if (freshAlerts.length > 0) {
+            syncSetNotifications(prev => {
+                const deduped = buildMaintenanceAdminNotifications(allMaintenanceTasks, prev);
+                return deduped.length > 0 ? [...deduped, ...prev].slice(0, 100) : prev;
+            });
+        }
+    }, [user, allMaintenanceTasks, notifications, syncSetNotifications]);
+
+    // Automatic SLA Escalation System (checks on load and every 5 minutes)
+    useEffect(() => {
+        if (!user || user.role !== Role.ADMIN) return;
+        const runAutoEscalation = () => {
+            const { updatedTickets, changedCount, newAlerts } = computeAutoEscalations(allTickets, notifications);
+            if (changedCount > 0) {
+                setAllTickets(updatedTickets);
+                socketService.emitUpdate('tickets', updatedTickets);
+            }
+            if (newAlerts.length > 0) {
+                syncSetNotifications(prev => [...newAlerts, ...prev].slice(0, 100));
+            }
+        };
+        runAutoEscalation();
+        const timer = setInterval(runAutoEscalation, 5 * 60 * 1000);
+        return () => clearInterval(timer);
+    }, [user, allTickets, notifications, setAllTickets, syncSetNotifications]);
     const syncSetAllTickets = useCallback((val: Ticket[] | ((prev: Ticket[]) => Ticket[])) => {
         setAllTickets(prev => {
             const next = typeof val === 'function' ? val(prev) : val;
@@ -580,6 +622,8 @@ const AppContent: React.FC = () => {
                     setAmcReminders={syncSetAllAmcReminders}
                     notifications={notifications}
                     onNotifyAdmin={(newAlerts) => syncSetNotifications(prev => [...newAlerts, ...prev].slice(0, 100))}
+                    maintenanceTasks={allMaintenanceTasks}
+                    setMaintenanceTasks={syncSetAllMaintenanceTasks}
                 />;
             case 'file-manager':
                 return <FileManager globalFilter={globalFilter} files={allFiles} onFileAdd={f => syncSetAllFiles(prev => [...prev, f])} onFileDelete={id => syncSetAllFiles(prev => prev.filter(f => f.id !== id))} />;

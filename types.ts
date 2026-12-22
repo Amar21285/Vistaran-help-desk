@@ -524,3 +524,22 @@ export interface AmcWarrantyReminder {
     updatedAt?: string;
 }
 
+export type MaintenanceFrequency = 'Monthly' | 'Quarterly' | 'Half-Yearly' | 'Yearly';
+
+export interface MaintenanceTask {
+    id: string;
+    title: string;
+    assetType: string; // Computer, Printer, CCTV, Server, Network, UPS
+    branch?: string;
+    frequency: MaintenanceFrequency;
+    assignedTechId?: string;
+    nextDueDate: string; // YYYY-MM-DD
+    lastCompletedDate?: string; // YYYY-MM-DD
+    checklist?: string;
+    remindDaysBefore: number;
+    status: 'Scheduled' | 'Completed';
+    createdAt: string;
+    updatedAt?: string;
+}
+
+

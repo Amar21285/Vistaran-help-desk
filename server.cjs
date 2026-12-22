@@ -203,7 +203,8 @@ const dataFiles = {
   'theme': path.join(dataDir, 'theme.json'),
   'invoices': path.join(dataDir, 'invoices.json'),
   'internet-vendors': path.join(dataDir, 'internet-vendors.json'),
-  'amc-reminders': path.join(dataDir, 'amc-reminders.json')
+  'amc-reminders': path.join(dataDir, 'amc-reminders.json'),
+  'maintenance-tasks': path.join(dataDir, 'maintenance-tasks.json')
 };
 
 // Load existing data from files with master backup fallback
@@ -232,7 +233,8 @@ function performSystemRestoration(masterData, sourceName) {
     'invoices': 'vistaran-helpdesk-invoices',
     'branches': 'vistaran-helpdesk-branches',
     'internet-vendors': 'vistaran-internet-vendors',
-    'amc-reminders': 'vistaran-helpdesk-amc-reminders'
+    'amc-reminders': 'vistaran-helpdesk-amc-reminders',
+    'maintenance-tasks': 'vistaran-helpdesk-maintenance-tasks'
   };
 
   const results = {};
@@ -336,7 +338,8 @@ function loadDataFromFile() {
     'theme': 'vistaran-helpdesk-theme',
     'invoices': 'vistaran-helpdesk-invoices',
     'internet-vendors': 'vistaran-internet-vendors',
-    'amc-reminders': 'vistaran-helpdesk-amc-reminders'
+    'amc-reminders': 'vistaran-helpdesk-amc-reminders',
+    'maintenance-tasks': 'vistaran-helpdesk-maintenance-tasks'
   };
 
   for (const [collection, filePath] of Object.entries(dataFiles)) {
