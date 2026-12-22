@@ -1,8 +1,11 @@
 
 import React, { useState, useMemo } from 'react';
-import { User, Role, Technician, AttendanceStatus, Ticket, TicketStatus, InventoryItem, ReceivingChallan, Invoice, Vendor, PurchaseOrder, PurchaseOrderStatus, InternetVendor, AttendanceRecord, ReimbursementRequest, AssetStatus } from '../types';
+import { User, Role, Technician, AttendanceStatus, Ticket, TicketStatus, InventoryItem, ReceivingChallan, Invoice, Vendor, PurchaseOrder, PurchaseOrderStatus, InternetVendor, AttendanceRecord, ReimbursementRequest, AssetStatus, AmcWarrantyReminder, AppNotification } from '../types';
 import { jsPDF } from 'jspdf';
 import { getBranchOptions, getItemBranchLocation, matchesBranchFilter, sanitizeFilenamePart } from '../utils/branchUtils';
+import AnalyticsOverview from './analytics/AnalyticsOverview';
+import AmcWarrantyPanel from './analytics/AmcWarrantyPanel';
+import { getAmcStatus } from '../utils/amcReminders';
 
 interface ReportsProps {
     tickets: Ticket[];
@@ -17,6 +20,10 @@ interface ReportsProps {
     attendance?: AttendanceRecord[];
     reimbursements?: ReimbursementRequest[];
     internetVendors?: InternetVendor[];
+    amcReminders?: AmcWarrantyReminder[];
+    setAmcReminders?: (val: AmcWarrantyReminder[] | ((prev: AmcWarrantyReminder[]) => AmcWarrantyReminder[])) => void;
+    notifications?: AppNotification[];
+    onNotifyAdmin?: (newNotifications: AppNotification[]) => void;
 }
 
 type ReportTab = 'tickets' | 'attendance' | 'lowStock' | 'inventory' | 'vendors' | 'receiving' | 'outward' | 'purchase-orders' | 'petty-cash' | 'internet' | 'automation';
@@ -36,12 +43,30 @@ const MetricCard: React.FC<{ title: string; value: string | number; iconClass: s
 const Reports: React.FC<ReportsProps> = ({ 
     tickets: allTickets = [], users = [], departments = [], 
     inventory = [], vendors = [], challans = [], 
-    invoices = [], purchaseOrders = [],
+    invoices = [], technicians = [], purchaseOrders = [],
     attendance: allAttendance = [],
     reimbursements: allPettyCash = [],
-    internetVendors: allInternet = []
+    internetVendors: allInternet = [],
+    amcReminders = [],
+    setAmcReminders,
+    notifications = [],
+    onNotifyAdmin
 }) => {
-    // Component logic here
+    const [sectionView, setSectionView] = useState<'analytics' | 'amc' | 'detailed'>('analytics');
+    const [localAmcReminders, setLocalAmcReminders] = useState<AmcWarrantyReminder[]>(amcReminders);
+    const activeAmcReminders = setAmcReminders ? amcReminders : localAmcReminders;
+    const handleSetAmcReminders = setAmcReminders || setLocalAmcReminders;
+    const amcAlertCount = useMemo(
+        () => activeAmcReminders.filter(r => {
+            const st = getAmcStatus(r);
+            return st === 'expired' || st === 'critical' || st === 'warning';
+        }).length,
+        [activeAmcReminders]
+    );
+    const amcBranches = useMemo(
+        () => Array.from(new Set(inventory.map(i => getItemBranchLocation(i)).filter(Boolean))),
+        [inventory]
+    );
     
     const [activeTab, setActiveTab] = useState<ReportTab>('inventory');
     const [automationSettings, setAutomationSettings] = useState({
@@ -596,6 +621,71 @@ const Reports: React.FC<ReportsProps> = ({
 
     return (
         <div className="space-y-6 pb-20">
+            {/* Top Mode Switcher */}
+            <div className="flex flex-wrap items-center gap-2 no-print">
+                <button
+                    onClick={() => setSectionView('analytics')}
+                    className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition ${
+                        sectionView === 'analytics'
+                            ? 'bg-[#0B1F3A] text-white shadow-md'
+                            : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50'
+                    }`}
+                >
+                    <i className="fas fa-chart-simple"></i>
+                    Analytics Dashboard
+                </button>
+                <button
+                    onClick={() => setSectionView('amc')}
+                    className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition ${
+                        sectionView === 'amc'
+                            ? 'bg-[#0B1F3A] text-white shadow-md'
+                            : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50'
+                    }`}
+                >
+                    <i className="fas fa-shield-halved"></i>
+                    D. AMC & Warranty Reminder
+                    {amcAlertCount > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white leading-none">
+                            {amcAlertCount}
+                        </span>
+                    )}
+                </button>
+                <button
+                    onClick={() => setSectionView('detailed')}
+                    className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition ${
+                        sectionView === 'detailed'
+                            ? 'bg-[#0B1F3A] text-white shadow-md'
+                            : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50'
+                    }`}
+                >
+                    <i className="fas fa-file-export"></i>
+                    Detailed Reports (CSV/PDF)
+                </button>
+            </div>
+
+            {sectionView === 'analytics' && (
+                <AnalyticsOverview
+                    tickets={allTickets}
+                    technicians={technicians}
+                    departments={departments}
+                    amcReminders={activeAmcReminders}
+                    onOpenAmcTab={() => setSectionView('amc')}
+                    onOpenReportsTab={() => setSectionView('detailed')}
+                />
+            )}
+
+            {sectionView === 'amc' && (
+                <AmcWarrantyPanel
+                    reminders={activeAmcReminders}
+                    setReminders={handleSetAmcReminders}
+                    notifications={notifications}
+                    onNotifyAdmin={onNotifyAdmin}
+                    branches={amcBranches}
+                />
+            )}
+
+            {sectionView === 'detailed' && (
+                <>
             <header className="flex flex-col md:flex-row justify-between md:items-center gap-4 no-print bg-slate-900 p-8 rounded-[40px] text-white shadow-2xl relative overflow-hidden">
                 <div className="absolute top-0 right-0 w-64 h-64 bg-primary/10 rounded-full blur-3xl -translate-y-20 translate-x-20"></div>
                 <div className="relative z-10">
@@ -942,6 +1032,8 @@ const Reports: React.FC<ReportsProps> = ({
                         </div>
                     </div>
                 </div>
+            )}
+                </>
             )}
         </div>
     );
