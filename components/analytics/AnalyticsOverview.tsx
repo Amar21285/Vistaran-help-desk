@@ -18,20 +18,40 @@ import {
 } from 'recharts';
 import {
     AmcWarrantyReminder,
+    AttendanceRecord,
+    InternetVendor,
+    InventoryItem,
+    Invoice,
+    MaintenanceTask,
     Priority,
+    PurchaseOrder,
+    ReceivingChallan,
+    ReimbursementRequest,
     Technician,
     Ticket,
     TicketStatus,
+    Vendor,
 } from '../../types';
 import { isSlaBreached } from '../../utils/sla';
 import { AMC_CATEGORIES, getAmcStatus } from '../../utils/amcReminders';
+import OperationsAnalyticsSection from './OperationsAnalyticsSection';
 
 interface AnalyticsOverviewProps {
     tickets: Ticket[];
     technicians?: Technician[];
     departments: string[];
+    inventory?: InventoryItem[];
+    attendance?: AttendanceRecord[];
+    reimbursements?: ReimbursementRequest[];
+    internetVendors?: InternetVendor[];
+    vendors?: Vendor[];
+    challans?: ReceivingChallan[];
+    invoices?: Invoice[];
+    purchaseOrders?: PurchaseOrder[];
     amcReminders?: AmcWarrantyReminder[];
+    maintenanceTasks?: MaintenanceTask[];
     onOpenAmcTab: () => void;
+    onOpenMaintenanceTab?: () => void;
     onOpenReportsTab: () => void;
 }
 
@@ -57,8 +77,18 @@ const AnalyticsOverview: React.FC<AnalyticsOverviewProps> = ({
     tickets = [],
     technicians = [],
     departments = [],
+    inventory = [],
+    attendance = [],
+    reimbursements = [],
+    internetVendors = [],
+    vendors = [],
+    challans = [],
+    invoices = [],
+    purchaseOrders = [],
     amcReminders = [],
+    maintenanceTasks = [],
     onOpenAmcTab,
+    onOpenMaintenanceTab,
     onOpenReportsTab,
 }) => {
     const [preset, setPreset] = useState<RangePreset>('30');
@@ -666,6 +696,25 @@ const AnalyticsOverview: React.FC<AnalyticsOverviewProps> = ({
                     })}
                 </div>
             </div>
+
+            {/* Full Business & Operations Analytics (Asset Master, Attendance, Petty Cash, ISP, Material Flow, PO, Vendors, Maintenance) */}
+            <OperationsAnalyticsSection
+                inventory={inventory}
+                attendance={attendance}
+                reimbursements={reimbursements}
+                internetVendors={internetVendors}
+                vendors={vendors}
+                challans={challans}
+                invoices={invoices}
+                purchaseOrders={purchaseOrders}
+                amcReminders={amcReminders}
+                maintenanceTasks={maintenanceTasks}
+                startDate={startDate}
+                endDate={endDate}
+                onOpenReportsTab={onOpenReportsTab}
+                onOpenAmcTab={onOpenAmcTab}
+                onOpenMaintenanceTab={onOpenMaintenanceTab || onOpenAmcTab}
+            />
         </div>
     );
 };

@@ -697,8 +697,18 @@ const Reports: React.FC<ReportsProps> = ({
                     tickets={allTickets}
                     technicians={technicians}
                     departments={departments}
+                    inventory={inventory}
+                    attendance={allAttendance}
+                    reimbursements={allPettyCash}
+                    internetVendors={allInternet}
+                    vendors={vendors}
+                    challans={challans}
+                    invoices={invoices}
+                    purchaseOrders={purchaseOrders}
                     amcReminders={activeAmcReminders}
+                    maintenanceTasks={activeMaintenance}
                     onOpenAmcTab={() => setSectionView('amc')}
+                    onOpenMaintenanceTab={() => setSectionView('maintenance')}
                     onOpenReportsTab={() => setSectionView('detailed')}
                 />
             )}
