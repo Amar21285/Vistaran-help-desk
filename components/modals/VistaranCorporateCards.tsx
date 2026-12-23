@@ -29,37 +29,25 @@ export const VistaranBrandLogo: React.FC<{
     companySub?: string;
     compact?: boolean;
 }> = ({ customLogoUrl, darkText = true, companySub = 'Health Care Services Pvt Ltd.', compact = false }) => {
-    if (customLogoUrl) {
-        return (
-            <div className="flex flex-col items-center justify-center">
-                <img src={customLogoUrl} alt="Company Logo" className={compact ? 'h-8 object-contain' : 'h-10 object-contain'} />
-                <span className={`text-[7.5px] font-bold tracking-tight mt-0.5 ${darkText ? 'text-[#0B2D5C]' : 'text-blue-100'}`}>
-                    {companySub}
-                </span>
-            </div>
-        );
-    }
+    const logoSrc = customLogoUrl || '/vistaran-logo.png';
 
     return (
-        <div className="flex items-center justify-center gap-1.5">
-            <svg width={compact ? 26 : 32} height={compact ? 24 : 28} viewBox="0 0 64 56" fill="none" xmlns="http://www.w3.org/2000/svg">
-                {/* Left swooping blue arm */}
-                <path d="M6 12C15 16 24 27 31 46C22 36 12 24 2 18L6 12Z" fill="#0077C8" />
-                {/* Right swooping teal-green arm */}
-                <path d="M58 10C47 16 37 29 31 50C40 36 51 22 62 15L58 10Z" fill="#00A651" />
-                {/* Inner cyan accent swoosh */}
-                <path d="M18 14C25 22 30 33 32 45C34 31 39 20 46 13C40 21 35 28 32 37C29 28 24 20 18 14Z" fill="#00AEEF" />
-                {/* Center head dot */}
-                <circle cx="32" cy="14" r="5" fill="#0B3B75" />
-            </svg>
-            <div className="text-left leading-none">
-                <div className={`font-black tracking-tight ${compact ? 'text-[17px]' : 'text-[20px]'} ${darkText ? 'text-[#0B2D5C]' : 'text-white'}`}>
-                    Vistaran
-                </div>
-                <div className={`text-[6.8px] font-bold tracking-tight mt-0.5 ${darkText ? 'text-[#0B2D5C]/85' : 'text-sky-200'}`}>
-                    {companySub}
-                </div>
+        <div className="flex flex-col items-center justify-center">
+            <div className={!darkText ? 'bg-white px-2.5 py-1 rounded-md shadow-sm' : ''}>
+                <img
+                    src={logoSrc}
+                    alt="Vistaran Logo"
+                    crossOrigin="anonymous"
+                    className={`${compact ? 'h-8' : 'h-10'} w-auto object-contain ${darkText ? 'mix-blend-multiply' : ''}`}
+                />
             </div>
+            <span
+                className={`text-[7.5px] font-bold tracking-tight mt-0.5 text-center ${
+                    darkText ? 'text-[#0B2D5C]' : 'text-sky-100'
+                }`}
+            >
+                {companySub}
+            </span>
         </div>
     );
 };
