@@ -5,8 +5,9 @@ import Logo from '../icons/Logo';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import { useSettings } from '../../hooks/useSettings';
+import { VhcsBackCard, VhcsFrontCard, VhcsVariant } from './VistaranCorporateCards';
 
-export type ICardFormat = 'vertical' | 'executive' | 'cyber' | 'minimal' | 'rfid' | 'healthcare' | 'distributor2' | 'distributor3' | 'distributor4' | 'pills-and-more' | 'pills-and-more-2';
+export type ICardFormat = 'vertical' | 'executive' | 'cyber' | 'minimal' | 'rfid' | 'healthcare' | 'distributor2' | 'distributor3' | 'distributor4' | 'pills-and-more' | 'pills-and-more-2' | 'vhcs-wave' | 'vhcs-ribbon' | 'vhcs-classic' | 'vhcs-health';
 export type ThemeColor = 'blue' | 'emerald' | 'indigo' | 'charcoal' | 'amber' | 'crimson' | 'cadbury' | 'hul';
 
 export interface ThemeConfig {
@@ -1360,6 +1361,26 @@ export const ICardStudioModal: React.FC<ICardStudioModalProps> = ({ users, onClo
             );
         }
 
+        if (format === 'vhcs-wave' || format === 'vhcs-ribbon' || format === 'vhcs-classic' || format === 'vhcs-health') {
+            return (
+                <VhcsFrontCard
+                    variant={format as VhcsVariant}
+                    user={user}
+                    empId={empId}
+                    primaryColor={theme.primary}
+                    darkColor={theme.dark}
+                    accentColor={theme.accent}
+                    companyName={companyName}
+                    tagline={tagline}
+                    customLogoUrl={customLogoUrl}
+                    showQRCode={showQRCode}
+                    showBarcode={showBarcode}
+                    renderQR={(data, size, color) => <QRCodeDisplay data={data} size={size} color={color} bgColor="#ffffff" />}
+                    renderBarcode={(value, color, width, height) => <BarcodeSVG value={value} lineColor={color} width={width} height={height} />}
+                />
+            );
+        }
+
         return null;
     };
 
@@ -1370,6 +1391,26 @@ export const ICardStudioModal: React.FC<ICardStudioModalProps> = ({ users, onClo
         const cardH = isLandscape ? '53.98mm' : '85.6mm';
         const empId = getEmpId(user);
         const termsLines = termsText.split('\n').filter(t => t.trim() !== '');
+
+        if (format === 'vhcs-wave' || format === 'vhcs-ribbon' || format === 'vhcs-classic' || format === 'vhcs-health') {
+            return (
+                <VhcsBackCard
+                    variant={format as VhcsVariant}
+                    user={user}
+                    empId={empId}
+                    primaryColor={theme.primary}
+                    darkColor={theme.dark}
+                    accentColor={theme.accent}
+                    companyName={companyName}
+                    tagline={tagline}
+                    customLogoUrl={customLogoUrl}
+                    showQRCode={showQRCode}
+                    showBarcode={showBarcode}
+                    renderQR={(data, size, color) => <QRCodeDisplay data={data} size={size} color={color} bgColor="#ffffff" />}
+                    renderBarcode={(value, color, width, height) => <BarcodeSVG value={value} lineColor={color} width={width} height={height} />}
+                />
+            );
+        }
 
         if (format === 'pills-and-more' || format === 'pills-and-more-2') {
             return (
@@ -1583,6 +1624,17 @@ export const ICardStudioModal: React.FC<ICardStudioModalProps> = ({ users, onClo
                             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                                 {[
                                     {
+                                        id: 'vhcs-preset',
+                                        label: 'Vistaran VHCS',
+                                        sub: 'Official Wave Logo',
+                                        color: '#0B2D5C',
+                                        icon: 'fa-heart-pulse',
+                                        format: 'vhcs-wave' as ICardFormat,
+                                        theme: 'blue' as ThemeColor,
+                                        company: 'Vistaran Health Care Services Pvt Ltd.',
+                                        tag: 'Together for a Healthier Life',
+                                    },
+                                    {
                                         id: 'cadbury-preset',
                                         label: 'Cadbury',
                                         sub: 'Purple & Gold',
@@ -1673,6 +1725,10 @@ export const ICardStudioModal: React.FC<ICardStudioModalProps> = ({ users, onClo
                             </label>
                             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                                 {[
+                                    { id: 'vhcs-wave', label: 'VHCS Wave Curve', icon: 'fa-wave-square' },
+                                    { id: 'vhcs-ribbon', label: 'VHCS Side Ribbon', icon: 'fa-grip-lines-vertical' },
+                                    { id: 'vhcs-classic', label: 'VHCS Executive Navy', icon: 'fa-shield-halved' },
+                                    { id: 'vhcs-health', label: 'VHCS Green Wave', icon: 'fa-leaf' },
                                     { id: 'vertical', label: 'Modern Vertical', icon: 'fa-portrait' },
                                     { id: 'executive', label: 'Executive Landscape', icon: 'fa-id-badge' },
                                     { id: 'cyber', label: 'Cyber Tech Dark', icon: 'fa-shield-halved' },
