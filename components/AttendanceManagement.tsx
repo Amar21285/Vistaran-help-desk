@@ -15,6 +15,8 @@ interface AttendanceManagementProps {
     setAttendance?: React.Dispatch<React.SetStateAction<AttendanceRecord[]>>;
     leaves?: LeaveRequest[];
     setLeaves?: React.Dispatch<React.SetStateAction<LeaveRequest[]>>;
+    departments?: string[];
+    onAddDepartment?: (newDept: string) => void;
     onAddStaff?: () => void;
     onNotify?: (notification: AppNotification) => void;
 }
@@ -88,7 +90,7 @@ const CameraCapture: React.FC<{ onCapture: (dataUrl: string) => void; onCancel: 
     );
 };
 
-const AttendanceManagement: React.FC<AttendanceManagementProps> = ({ users = [], attendance = [], setAttendance = () => {}, leaves = [], setLeaves = () => {}, onAddStaff, onNotify }) => {
+const AttendanceManagement: React.FC<AttendanceManagementProps> = ({ users = [], attendance = [], setAttendance = () => {}, leaves = [], setLeaves = () => {}, departments = [], onAddDepartment, onAddStaff, onNotify }) => {
     const { user, realUser, can } = useAuth();
     const [activeSubTab, setActiveSubTab] = useState<'live' | 'history' | 'register' | 'leaves'>('live');
     const [startDate, setStartDate] = useState(new Date().toISOString().split('T')[0]);
@@ -100,6 +102,9 @@ const AttendanceManagement: React.FC<AttendanceManagementProps> = ({ users = [],
     const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
     const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('');
     const [matrixSortOrder, setMatrixSortOrder] = useState<'asc' | 'desc'>('asc');
+    const [selectedDepartment, setSelectedDepartment] = useState<string>('ALL');
+    const [showNewDeptInput, setShowNewDeptInput] = useState(false);
+    const [newDeptName, setNewDeptName] = useState('');
     
     const [isPunching, setIsPunching] = useState(false);
     const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
@@ -124,8 +129,37 @@ const AttendanceManagement: React.FC<AttendanceManagementProps> = ({ users = [],
     const isAdmin = realUser?.role === Role.ADMIN || user?.role === Role.ADMIN;
     const todayStr = new Date().toISOString().split('T')[0];
 
-    // UPDATED: Filter only Staff and Admin members for attendance monitoring (excluding branch users)
-    const staffMembers = useMemo(() => users.filter(u => u.role === Role.STAFF || u.role === Role.ADMIN), [users]);
+    // Base Staff and Admin members for attendance monitoring (excluding branch users)
+    const allStaffMembers = useMemo(() => users.filter(u => u.role === Role.STAFF || u.role === Role.ADMIN), [users]);
+
+    const availableDepartments = useMemo(() => {
+        const set = new Set<string>(departments);
+        allStaffMembers.forEach(s => {
+            if (s.department) set.add(s.department);
+        });
+        return Array.from(set);
+    }, [departments, allStaffMembers]);
+
+    const staffMembers = useMemo(() => {
+        if (selectedDepartment === 'ALL') return allStaffMembers;
+        return allStaffMembers.filter(
+            u => (u.department || '').toLowerCase() === selectedDepartment.toLowerCase()
+        );
+    }, [allStaffMembers, selectedDepartment]);
+
+    const handleCreateDepartment = () => {
+        const trimmed = newDeptName.trim();
+        if (!trimmed) return;
+        const existing = availableDepartments.find(d => d.toLowerCase() === trimmed.toLowerCase());
+        if (existing) {
+            setSelectedDepartment(existing);
+        } else {
+            onAddDepartment?.(trimmed);
+            setSelectedDepartment(trimmed);
+        }
+        setNewDeptName('');
+        setShowNewDeptInput(false);
+    };
 
     const todayRecord = useMemo(() => attendance.find(r => r.userId === user?.id && r.date === todayStr), [attendance, user, todayStr]);
     const isOutMode = !!(todayRecord && !todayRecord.checkOut);
@@ -346,7 +380,12 @@ const AttendanceManagement: React.FC<AttendanceManagementProps> = ({ users = [],
     };
 
     const historyData = useMemo(() => {
-        const filtered = attendance.filter(r => r.date >= startDate && r.date <= endDate);
+        const allowedIds = new Set(staffMembers.map(s => s.id));
+        const filtered = attendance.filter(r => {
+            if (r.date < startDate || r.date > endDate) return false;
+            if (selectedDepartment !== 'ALL' && !allowedIds.has(r.userId)) return false;
+            return true;
+        });
         
         if (nameSortOrder === 'none') return filtered;
         
@@ -357,7 +396,7 @@ const AttendanceManagement: React.FC<AttendanceManagementProps> = ({ users = [],
                 return b.userName.localeCompare(a.userName);
             }
         });
-    }, [attendance, startDate, endDate, nameSortOrder]);
+    }, [attendance, startDate, endDate, nameSortOrder, selectedDepartment, staffMembers]);
 
     const toggleNameSort = () => {
         setNameSortOrder(prev => {
@@ -1170,6 +1209,81 @@ const AttendanceManagement: React.FC<AttendanceManagementProps> = ({ users = [],
                     <button onClick={() => setActiveSubTab('leaves')} className={`px-6 py-3.5 rounded-2xl font-black uppercase text-[10px] tracking-widest transition-all ${activeSubTab === 'leaves' ? 'bg-primary text-white shadow-lg' : 'text-slate-400 hover:text-slate-600'}`}>Leaves</button>
                 </nav>
             </header>
+
+            {isAdmin && (
+                <div className="bg-white dark:bg-slate-800 rounded-3xl p-4 shadow-md border border-slate-100 dark:border-slate-700 no-print space-y-3">
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 flex-wrap">
+                            <span className="text-[11px] font-black uppercase tracking-widest text-slate-500 flex items-center gap-2">
+                                <i className="fas fa-building-user text-primary"></i>
+                                Distributor / Department:
+                            </span>
+                            <select
+                                value={selectedDepartment}
+                                onChange={(e) => setSelectedDepartment(e.target.value)}
+                                className="p-2.5 pr-8 text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-primary"
+                            >
+                                <option value="ALL">All Distributors & Departments ({allStaffMembers.length})</option>
+                                {availableDepartments.map(dept => {
+                                    const count = allStaffMembers.filter(s => (s.department || '').toLowerCase() === dept.toLowerCase()).length;
+                                    return (
+                                        <option key={dept} value={dept}>
+                                            {dept} ({count})
+                                        </option>
+                                    );
+                                })}
+                            </select>
+                            <span className="text-[11px] font-bold px-3 py-1 rounded-full bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
+                                Showing {staffMembers.length} Staff
+                            </span>
+                        </div>
+                        {onAddDepartment && (
+                            <div className="flex items-center gap-2">
+                                {showNewDeptInput ? (
+                                    <>
+                                        <input
+                                            type="text"
+                                            value={newDeptName}
+                                            onChange={(e) => setNewDeptName(e.target.value)}
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Enter') {
+                                                    e.preventDefault();
+                                                    handleCreateDepartment();
+                                                }
+                                            }}
+                                            placeholder="New Distributor / Dept name"
+                                            className="px-3 py-2 text-xs font-semibold rounded-xl border border-blue-300 dark:bg-slate-900 outline-none focus:ring-2 focus:ring-blue-500"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={handleCreateDepartment}
+                                            className="px-3.5 py-2 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-700 text-white"
+                                        >
+                                            Add
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowNewDeptInput(false)}
+                                            className="px-3 py-2 text-xs font-bold rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                                        >
+                                            Cancel
+                                        </button>
+                                    </>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowNewDeptInput(true)}
+                                        className="px-4 py-2 text-xs font-bold rounded-xl bg-primary/10 hover:bg-primary/20 text-primary flex items-center gap-1.5 transition"
+                                    >
+                                        <i className="fas fa-plus"></i>
+                                        Add New Department
+                                    </button>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
 
             {activeSubTab === 'live' ? (
                 <div className="space-y-10 animate-in fade-in duration-500">

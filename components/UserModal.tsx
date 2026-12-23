@@ -9,9 +9,10 @@ interface UserModalProps {
     onClose: () => void;
     onSave: (user: User) => void;
     departments: string[];
+    onAddDepartment?: (newDept: string) => void;
 }
 
-const UserModal: React.FC<UserModalProps> = ({ userToEdit, currentUser, onClose, onSave, departments }) => {
+const UserModal: React.FC<UserModalProps> = ({ userToEdit, currentUser, onClose, onSave, departments, onAddDepartment }) => {
     const [name, setName] = useState(userToEdit.name);
     const [email, setEmail] = useState(userToEdit.email);
     const [role, setRole] = useState(userToEdit.role);
@@ -23,6 +24,22 @@ const UserModal: React.FC<UserModalProps> = ({ userToEdit, currentUser, onClose,
     const [employeeId, setEmployeeId] = useState(userToEdit.employeeId || '');
     const [designation, setDesignation] = useState(userToEdit.designation || '');
     const [permissions, setPermissions] = useState<Permission[]>(userToEdit.permissions || []);
+    const [showNewDeptInput, setShowNewDeptInput] = useState(false);
+    const [newDeptName, setNewDeptName] = useState('');
+
+    const handleCreateDept = () => {
+        const trimmed = newDeptName.trim();
+        if (!trimmed) return;
+        const existing = departments.find(d => d.toLowerCase() === trimmed.toLowerCase());
+        if (existing) {
+            setDepartment(existing);
+        } else {
+            onAddDepartment?.(trimmed);
+            setDepartment(trimmed);
+        }
+        setNewDeptName('');
+        setShowNewDeptInput(false);
+    };
 
 
     const isSelfEdit = currentUser.id === userToEdit.id;
@@ -173,16 +190,56 @@ const UserModal: React.FC<UserModalProps> = ({ userToEdit, currentUser, onClose,
                                 )}
                             </div>
                             <div>
-                                <label className="block text-sm font-medium text-slate-600">Department</label>
+                                <div className="flex items-center justify-between">
+                                    <label className="block text-sm font-medium text-slate-600">Department / Distributor</label>
+                                    {isAdmin && onAddDepartment && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowNewDeptInput(prev => !prev)}
+                                            className="text-[11px] font-bold text-blue-600 hover:text-blue-700"
+                                        >
+                                            {showNewDeptInput ? 'Cancel' : '+ New Dept'}
+                                        </button>
+                                    )}
+                                </div>
                                 {isAdmin ? (
-                                    <select 
-                                        name="department" 
-                                        value={department} 
-                                        onChange={(e) => setDepartment(e.target.value)} 
-                                        className="mt-1 w-full p-2 border border-slate-300 rounded-md bg-white"
-                                    >
-                                        {departments.map(d => <option key={d} value={d}>{d}</option>)}
-                                    </select>
+                                    <>
+                                        <select 
+                                            name="department" 
+                                            value={department} 
+                                            onChange={(e) => setDepartment(e.target.value)} 
+                                            className="mt-1 w-full p-2 border border-slate-300 rounded-md bg-white"
+                                        >
+                                            {!departments.includes(department) && department && (
+                                                <option value={department}>{department}</option>
+                                            )}
+                                            {departments.map(d => <option key={d} value={d}>{d}</option>)}
+                                        </select>
+                                        {showNewDeptInput && (
+                                            <div className="mt-2 flex gap-2">
+                                                <input
+                                                    type="text"
+                                                    value={newDeptName}
+                                                    onChange={(e) => setNewDeptName(e.target.value)}
+                                                    onKeyDown={(e) => {
+                                                        if (e.key === 'Enter') {
+                                                            e.preventDefault();
+                                                            handleCreateDept();
+                                                        }
+                                                    }}
+                                                    placeholder="New Distributor / Dept name"
+                                                    className="flex-1 p-2 text-xs border border-blue-300 rounded-md outline-none focus:ring-2 focus:ring-blue-500"
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={handleCreateDept}
+                                                    className="px-3 py-1.5 text-xs font-bold bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                                                >
+                                                    Add
+                                                </button>
+                                            </div>
+                                        )}
+                                    </>
                                 ) : (
                                      <input type="text" value={department} readOnly className="mt-1 w-full p-2 border border-slate-300 rounded-md bg-slate-100"/>
                                 )}

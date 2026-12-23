@@ -112,7 +112,14 @@ const AppContent: React.FC = () => {
     const [allMaintenanceTasks, setAllMaintenanceTasks] = useLocalStorage<MaintenanceTask[]>('vistaran-helpdesk-maintenance-tasks', []);
     const [notifications, setNotifications] = useLocalStorage<AppNotification[]>('vistaran-helpdesk-notifications', []);
     
-    const [allDepartments, setAllDepartments] = useLocalStorage<string[]>('vistaran-helpdesk-departments', ['IT', 'Operations', 'HR', 'Accounts', 'Staff']);
+    const DEFAULT_DEPARTMENTS = [
+        'IT', 'Sales', 'Operations', 'HR', 'Accounts', 'Staff',
+        'HINDUSTAN UNILEVER LIMITED', 'Hindustan Unilever Staff',
+        'Cadbury', 'Cadbury Staff',
+        'Pills&More Store', 'Pills&More Store Staff',
+        'Warehouse Staff', 'Manager', 'Officer', 'DC Manager', 'Floor Manager', 'Accounts Staff'
+    ];
+    const [allDepartments, setAllDepartments] = useLocalStorage<string[]>('vistaran-helpdesk-departments', DEFAULT_DEPARTMENTS);
 
     // Real-time sync setup
     useEffect(() => {
@@ -318,6 +325,15 @@ const AppContent: React.FC = () => {
             return next;
         });
     }, [setAllDepartments]);
+
+    const handleAddDepartment = useCallback((newDept: string) => {
+        const trimmed = newDept.trim();
+        if (!trimmed) return;
+        syncSetAllDepartments(prev => {
+            if (prev.some(d => d.toLowerCase() === trimmed.toLowerCase())) return prev;
+            return [...prev, trimmed];
+        });
+    }, [syncSetAllDepartments]);
 
     const syncSetAllFiles = useCallback((val: ManagedFile[] | ((prev: ManagedFile[]) => ManagedFile[])) => {
         setAllFiles(prev => {
@@ -597,7 +613,7 @@ const AppContent: React.FC = () => {
                     setVendors={syncSetAllInternetVendors} 
                 />;
             case 'attendance':
-                return <AttendanceManagement users={allUsers} attendance={allAttendance} setAttendance={syncSetAllAttendance} leaves={allLeaves} setLeaves={syncSetAllLeaves} onNotify={(n) => syncSetNotifications(prev => [n, ...prev])} />;
+                return <AttendanceManagement users={allUsers} attendance={allAttendance} setAttendance={syncSetAllAttendance} leaves={allLeaves} setLeaves={syncSetAllLeaves} departments={allDepartments} onAddDepartment={handleAddDepartment} onNotify={(n) => syncSetNotifications(prev => [n, ...prev])} />;
             case 'users':
                 return <UserManagement users={allUsers} setUsers={syncSetAllUsers} globalFilter={globalFilter} onImpersonate={startImpersonation} onEditUser={setEditingUser} onPhotoUpdate={(uid, p) => syncSetAllUsers(prev => prev.map(u => u.id === uid ? {...u, photo: p} : u))} departments={allDepartments} />;
             case 'app-settings':
@@ -686,7 +702,7 @@ const AppContent: React.FC = () => {
                     />
                 </div>
             </div>
-            {editingUser && <UserModal userToEdit={editingUser} currentUser={user} onClose={() => setEditingUser(null)} onSave={handleUpdateUser} departments={allDepartments} />}
+            {editingUser && <UserModal userToEdit={editingUser} currentUser={user} onClose={() => setEditingUser(null)} onSave={handleUpdateUser} departments={allDepartments} onAddDepartment={handleAddDepartment} />}
             {infoModalContent && <InfoModal title={infoModalContent.title} message={infoModalContent.message} onClose={() => setInfoModalContent(null)} actions={infoModalContent.actions} />}
             {isScannerOpen && <ScannerModal onClose={() => setIsScannerOpen(false)} onResult={handleScanResult} />}
             {isQuickTicketOpen && (
