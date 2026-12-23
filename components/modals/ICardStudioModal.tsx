@@ -7,7 +7,7 @@ import { jsPDF } from 'jspdf';
 import { useSettings } from '../../hooks/useSettings';
 
 export type ICardFormat = 'vertical' | 'executive' | 'cyber' | 'minimal' | 'rfid' | 'healthcare' | 'distributor2' | 'distributor3' | 'distributor4' | 'pills-and-more' | 'pills-and-more-2';
-export type ThemeColor = 'blue' | 'emerald' | 'indigo' | 'charcoal' | 'amber' | 'crimson';
+export type ThemeColor = 'blue' | 'emerald' | 'indigo' | 'charcoal' | 'amber' | 'crimson' | 'cadbury' | 'hul';
 
 export interface ThemeConfig {
     id: ThemeColor;
@@ -94,6 +94,30 @@ export const THEMES: Record<ThemeColor, ThemeConfig> = {
         badgeText: '#991b1b',
         border: '#fca5a5',
         glow: 'rgba(220, 38, 38, 0.4)',
+    },
+    cadbury: {
+        id: 'cadbury',
+        name: 'Cadbury Royal Purple',
+        primary: '#4B1C71',
+        dark: '#2E1047',
+        light: '#f5f0fa',
+        accent: '#D4AF37',
+        badgeBg: '#ede9fe',
+        badgeText: '#4B1C71',
+        border: '#c4b5fd',
+        glow: 'rgba(75, 28, 113, 0.45)',
+    },
+    hul: {
+        id: 'hul',
+        name: 'HUL Corporate Blue',
+        primary: '#0057A8',
+        dark: '#002F6C',
+        light: '#eff6ff',
+        accent: '#00A3E0',
+        badgeBg: '#dbeafe',
+        badgeText: '#002F6C',
+        border: '#93c5fd',
+        glow: 'rgba(0, 87, 168, 0.45)',
     },
 };
 
@@ -203,11 +227,23 @@ const RFIDChipGraphic: React.FC<{ className?: string }> = ({ className = 'w-10 h
 
 export const ICardStudioModal: React.FC<ICardStudioModalProps> = ({ users, onClose, initialSelectedUserId }) => {
     const [roleFilter, setRoleFilter] = useState<string>('All');
+    const [departmentFilter, setDepartmentFilter] = useState<string>('All');
+
+    const availableDepartments = useMemo(() => {
+        const set = new Set<string>();
+        users.forEach(u => {
+            if (u.department) set.add(u.department);
+        });
+        return Array.from(set).sort((a, b) => a.localeCompare(b));
+    }, [users]);
     
     const printTargetUsers = useMemo(() => {
-        if (roleFilter === 'All') return users;
-        return users.filter(u => u.role === roleFilter);
-    }, [users, roleFilter]);
+        return users.filter(u => {
+            if (roleFilter !== 'All' && u.role !== roleFilter) return false;
+            if (departmentFilter !== 'All' && (u.department || '').toLowerCase() !== departmentFilter.toLowerCase()) return false;
+            return true;
+        });
+    }, [users, roleFilter, departmentFilter]);
 
     const [selectedUserId, setSelectedUserId] = useState<string>(initialSelectedUserId || users[0]?.id || '');
     const [format, setFormat] = useState<ICardFormat>('vertical');
@@ -1474,22 +1510,41 @@ export const ICardStudioModal: React.FC<ICardStudioModalProps> = ({ users, onClo
                         {/* Selected User Switcher */}
                         {users.length > 1 && (
                             <div>
-                                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
-                                    Filter by Role
-                                </label>
-                                <select
-                                    value={roleFilter}
-                                    onChange={(e) => setRoleFilter(e.target.value)}
-                                    className="w-full mb-4 p-2.5 text-sm border border-slate-300 dark:border-slate-600 rounded-xl bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-primary"
-                                >
-                                    <option value="All">All Roles</option>
-                                    <option value="Admin">Admin</option>
-                                    <option value="User">User</option>
-                                    <option value="Staff">Staff</option>
-                                    <option value="Technician">Technician</option>
-                                    <option value="Distributor">Distributor</option>
-                                    <option value="Read-Only">Read-Only</option>
-                                </select>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
+                                    <div>
+                                        <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">
+                                            Filter by Role
+                                        </label>
+                                        <select
+                                            value={roleFilter}
+                                            onChange={(e) => setRoleFilter(e.target.value)}
+                                            className="w-full p-2 text-xs border border-slate-300 dark:border-slate-600 rounded-xl bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-primary"
+                                        >
+                                            <option value="All">All Roles</option>
+                                            <option value="Admin">Admin</option>
+                                            <option value="User">User</option>
+                                            <option value="Staff">Staff</option>
+                                            <option value="Technician">Technician</option>
+                                            <option value="Distributor">Distributor</option>
+                                            <option value="Read-Only">Read-Only</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">
+                                            Filter by Distributor / Dept
+                                        </label>
+                                        <select
+                                            value={departmentFilter}
+                                            onChange={(e) => setDepartmentFilter(e.target.value)}
+                                            className="w-full p-2 text-xs border border-slate-300 dark:border-slate-600 rounded-xl bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 font-semibold focus:ring-2 focus:ring-primary"
+                                        >
+                                            <option value="All">All Depts / Distributors</option>
+                                            {availableDepartments.map(d => (
+                                                <option key={d} value={d}>{d}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                </div>
 
                                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
                                     Active Preview User ({printTargetUsers.length} Selected)
@@ -1519,6 +1574,97 @@ export const ICardStudioModal: React.FC<ICardStudioModalProps> = ({ users, onClo
                                 </div>
                             </div>
                         )}
+
+                        {/* 0. Quick Standard Brand Presets */}
+                        <div>
+                            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
+                                Quick Brand Presets (Standard)
+                            </label>
+                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                                {[
+                                    {
+                                        id: 'cadbury-preset',
+                                        label: 'Cadbury',
+                                        sub: 'Purple & Gold',
+                                        color: '#4B1C71',
+                                        icon: 'fa-box-open',
+                                        format: 'healthcare' as ICardFormat,
+                                        theme: 'cadbury' as ThemeColor,
+                                        company: 'CADBURY DISTRIBUTOR • VISTARAN',
+                                        tag: 'Authorised Cadbury Distribution',
+                                    },
+                                    {
+                                        id: 'hul-preset',
+                                        label: 'HUL Limited',
+                                        sub: 'Corporate Blue',
+                                        color: '#0057A8',
+                                        icon: 'fa-building-shield',
+                                        format: 'executive' as ICardFormat,
+                                        theme: 'hul' as ThemeColor,
+                                        company: 'HINDUSTAN UNILEVER LIMITED',
+                                        tag: 'Authorised HUL Distribution',
+                                    },
+                                    {
+                                        id: 'pills-preset',
+                                        label: 'Pills&More',
+                                        sub: 'Store Green',
+                                        color: '#059669',
+                                        icon: 'fa-capsules',
+                                        format: 'pills-and-more' as ICardFormat,
+                                        theme: 'emerald' as ThemeColor,
+                                        company: 'PILLS&MORE STORE',
+                                        tag: 'Retail Pharmacy & Wellness Store',
+                                    },
+                                    {
+                                        id: 'dc-preset',
+                                        label: 'DC / Warehouse',
+                                        sub: 'Amber & Slate',
+                                        color: '#D97706',
+                                        icon: 'fa-warehouse',
+                                        format: 'minimal' as ICardFormat,
+                                        theme: 'amber' as ThemeColor,
+                                        company: 'VISTARAN DC & WAREHOUSE',
+                                        tag: 'Distribution Centre & Logistics',
+                                    },
+                                    {
+                                        id: 'it-preset',
+                                        label: 'IT Department',
+                                        sub: 'Cyber Blue',
+                                        color: '#2563EB',
+                                        icon: 'fa-laptop-code',
+                                        format: 'cyber' as ICardFormat,
+                                        theme: 'blue' as ThemeColor,
+                                        company: 'VISTARAN IT DEPARTMENT',
+                                        tag: 'IT Infrastructure & Help Desk',
+                                    },
+                                ].map((preset) => (
+                                    <button
+                                        key={preset.id}
+                                        type="button"
+                                        onClick={() => {
+                                            setFormat(preset.format);
+                                            setThemeKey(preset.theme);
+                                            setCustomPrimaryColor('');
+                                            setCustomTextColor('');
+                                            setCompanyName(preset.company);
+                                            setTagline(preset.tag);
+                                        }}
+                                        className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:shadow-md transition text-left flex items-center gap-2"
+                                    >
+                                        <span
+                                            className="w-7 h-7 rounded-lg flex items-center justify-center text-white text-xs shrink-0"
+                                            style={{ backgroundColor: preset.color }}
+                                        >
+                                            <i className={`fas ${preset.icon}`} />
+                                        </span>
+                                        <div className="min-w-0">
+                                            <p className="text-[11px] font-bold text-slate-800 dark:text-slate-100 truncate leading-tight">{preset.label}</p>
+                                            <p className="text-[9px] text-slate-500 dark:text-slate-400 truncate">{preset.sub}</p>
+                                        </div>
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
 
                         {/* 1. Layout Format Picker */}
                         <div>

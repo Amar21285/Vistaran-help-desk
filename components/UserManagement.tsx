@@ -22,6 +22,8 @@ const UserManagement: React.FC<UserManagementProps> = ({ users, setUsers, global
     const [userToImpersonate, setUserToImpersonate] = useState<User | null>(null);
     const [isConfirmingBulkDelete, setIsConfirmingBulkDelete] = useState(false);
     const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
+    const [departmentFilter, setDepartmentFilter] = useState<string>('ALL');
+    const [bulkTargetDept, setBulkTargetDept] = useState<string>('');
     const [isICardStudioOpen, setIsICardStudioOpen] = useState(false);
     const [iCardTargetUsers, setICardTargetUsers] = useState<User[]>([]);
     const [visiblePasswords, setVisiblePasswords] = useState<Record<string, boolean>>({});
@@ -41,14 +43,28 @@ const UserManagement: React.FC<UserManagementProps> = ({ users, setUsers, global
         return () => document.removeEventListener("mousedown", handleClickOutside);
     }, []);
 
+    const availableDepartments = useMemo(() => {
+        const set = new Set<string>(departments);
+        users.forEach(u => {
+            if (u.department) set.add(u.department);
+        });
+        return Array.from(set);
+    }, [departments, users]);
+
     const filteredUsers = useMemo(() => {
-        if (!globalFilter) return users;
-        const lowercasedFilter = globalFilter.toLowerCase();
-        return users.filter(user => 
-            user.name.toLowerCase().includes(lowercasedFilter) ||
-            user.email.toLowerCase().includes(lowercasedFilter)
-        );
-    }, [users, globalFilter]);
+        return users.filter(user => {
+            if (departmentFilter !== 'ALL' && (user.department || '').toLowerCase() !== departmentFilter.toLowerCase()) {
+                return false;
+            }
+            if (!globalFilter) return true;
+            const lowercasedFilter = globalFilter.toLowerCase();
+            return (
+                user.name.toLowerCase().includes(lowercasedFilter) ||
+                user.email.toLowerCase().includes(lowercasedFilter) ||
+                (user.department || '').toLowerCase().includes(lowercasedFilter)
+            );
+        });
+    }, [users, globalFilter, departmentFilter]);
 
     const selectableUsersCount = filteredUsers.filter(u => u.id !== realUser?.id).length;
     const isAllSelected = selectableUsersCount > 0 && selectedUserIds.length === selectableUsersCount;
@@ -138,6 +154,18 @@ const UserManagement: React.FC<UserManagementProps> = ({ users, setUsers, global
         setSelectedUserIds([]);
     };
 
+    const handleBulkDepartmentMove = () => {
+        if (!bulkTargetDept) {
+            alert('Please select a Department / Distributor to move the selected user(s) into.');
+            return;
+        }
+        setUsers(prev => prev.map(u => selectedUserIds.includes(u.id) ? { ...u, department: bulkTargetDept } : u));
+        logUserAction(realUser, `Bulk moved ${selectedUserIds.length} user(s) to department "${bulkTargetDept}".`);
+        alert(`${selectedUserIds.length} user(s) moved to "${bulkTargetDept}".`);
+        setSelectedUserIds([]);
+        setBulkTargetDept('');
+    };
+
     const handleConfirmBulkDelete = () => {
         setUsers(prev => prev.filter(u => !selectedUserIds.includes(u.id)));
         logUserAction(realUser, `Bulk deleted ${selectedUserIds.length} users.`);
@@ -162,6 +190,36 @@ const UserManagement: React.FC<UserManagementProps> = ({ users, setUsers, global
                     </button>
                 </div>
             </header>
+
+            <div className="bg-white dark:bg-slate-800 rounded-xl p-3.5 shadow-sm border border-slate-100 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3 flex-wrap">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                        <i className="fas fa-building-user text-primary"></i>
+                        Filter by Distributor / Dept:
+                    </span>
+                    <select
+                        value={departmentFilter}
+                        onChange={(e) => {
+                            setDepartmentFilter(e.target.value);
+                            setSelectedUserIds([]);
+                        }}
+                        className="p-2 text-xs font-bold rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-primary"
+                    >
+                        <option value="ALL">All Departments & Distributors ({users.length})</option>
+                        {availableDepartments.map(dept => {
+                            const count = users.filter(u => (u.department || '').toLowerCase() === dept.toLowerCase()).length;
+                            return (
+                                <option key={dept} value={dept}>
+                                    {dept} ({count})
+                                </option>
+                            );
+                        })}
+                    </select>
+                </div>
+                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    Showing <strong className="text-slate-800 dark:text-slate-100">{filteredUsers.length}</strong> user(s)
+                </span>
+            </div>
             
             {isCreateFormVisible && (
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50 p-4 modal-backdrop">
@@ -228,15 +286,37 @@ const UserManagement: React.FC<UserManagementProps> = ({ users, setUsers, global
             )}
             
             {selectedUserIds.length > 0 && (
-                <div className="bg-slate-100 dark:bg-slate-900/50 p-4 rounded-lg flex flex-col sm:flex-row items-center justify-between gap-4 border dark:border-slate-700">
-                    <span className="font-semibold text-slate-700 dark:text-slate-200">{selectedUserIds.length} user(s) selected</span>
+                <div className="bg-blue-50 dark:bg-slate-900/70 p-4 rounded-xl flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 border border-blue-200 dark:border-slate-700 shadow-sm">
+                    <span className="font-bold text-slate-800 dark:text-slate-100 text-sm">
+                        <i className="fas fa-check-square text-primary mr-2"></i>
+                        {selectedUserIds.length} user(s) selected
+                    </span>
                     <div className="flex items-center gap-2 flex-wrap">
-                        <button onClick={() => { const selected = users.filter(u => selectedUserIds.includes(u.id)); setICardTargetUsers(selected); setIsICardStudioOpen(true); }} className="bg-indigo-100 text-indigo-700 font-semibold px-3 py-1 rounded-md hover:bg-indigo-200 transition text-sm flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5 bg-white dark:bg-slate-800 p-1 rounded-lg border border-blue-200 dark:border-slate-600">
+                            <select
+                                value={bulkTargetDept}
+                                onChange={(e) => setBulkTargetDept(e.target.value)}
+                                className="px-2.5 py-1 text-xs font-semibold bg-transparent text-slate-800 dark:text-slate-100 outline-none"
+                                aria-label="Target department for bulk move"
+                            >
+                                <option value="">Move to Department / Distributor...</option>
+                                {availableDepartments.map(d => (
+                                    <option key={d} value={d}>{d}</option>
+                                ))}
+                            </select>
+                            <button
+                                onClick={handleBulkDepartmentMove}
+                                className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-3 py-1 rounded-md transition text-xs flex items-center gap-1"
+                            >
+                                <i className="fas fa-right-left"></i> Move
+                            </button>
+                        </div>
+                        <button onClick={() => { const selected = users.filter(u => selectedUserIds.includes(u.id)); setICardTargetUsers(selected); setIsICardStudioOpen(true); }} className="bg-indigo-100 text-indigo-700 font-semibold px-3 py-1.5 rounded-md hover:bg-indigo-200 transition text-xs flex items-center gap-1.5">
                             <i className="fas fa-address-card"></i> Generate iCards
                         </button>
-                        <button onClick={() => handleBulkStatusChange(UserStatus.ACTIVE)} className="bg-green-100 text-green-700 font-semibold px-3 py-1 rounded-md hover:bg-green-200 transition text-sm">Activate</button>
-                        <button onClick={() => handleBulkStatusChange(UserStatus.INACTIVE)} className="bg-yellow-100 text-yellow-700 font-semibold px-3 py-1 rounded-md hover:bg-yellow-200 transition text-sm">Deactivate</button>
-                        <button onClick={() => setIsConfirmingBulkDelete(true)} className="bg-red-100 text-red-700 font-semibold px-3 py-1 rounded-md hover:bg-red-200 transition text-sm">Delete</button>
+                        <button onClick={() => handleBulkStatusChange(UserStatus.ACTIVE)} className="bg-green-100 text-green-700 font-semibold px-3 py-1.5 rounded-md hover:bg-green-200 transition text-xs">Activate</button>
+                        <button onClick={() => handleBulkStatusChange(UserStatus.INACTIVE)} className="bg-yellow-100 text-yellow-700 font-semibold px-3 py-1.5 rounded-md hover:bg-yellow-200 transition text-xs">Deactivate</button>
+                        <button onClick={() => setIsConfirmingBulkDelete(true)} className="bg-red-100 text-red-700 font-semibold px-3 py-1.5 rounded-md hover:bg-red-200 transition text-xs">Delete</button>
                     </div>
                 </div>
             )}
@@ -311,6 +391,14 @@ const UserManagement: React.FC<UserManagementProps> = ({ users, setUsers, global
                                                 {user.email}
                                                 {user.employeeId && <span className="ml-2 bg-slate-100 dark:bg-slate-700 px-1.5 py-0.5 rounded text-[10px] font-bold text-slate-600 dark:text-slate-300">#{user.employeeId}</span>}
                                             </div>
+                                            {user.department && (
+                                                <div className="mt-1">
+                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-800/50">
+                                                        <i className="fas fa-building text-[8px]"></i>
+                                                        {user.department}
+                                                    </span>
+                                                </div>
+                                            )}
                                         </div>
                                     </div>
                                 </td>
