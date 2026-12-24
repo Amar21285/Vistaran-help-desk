@@ -508,7 +508,7 @@ export enum AmcCategory {
 
 export interface AmcWarrantyReminder {
     id: string;
-    category: AmcCategory;
+    category: AmcCategory | string;
     title: string;
     referenceId?: string; // Serial No / Asset Tag / Domain name
     branch?: string;

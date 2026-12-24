@@ -81,42 +81,59 @@
       }
 
       @media print {
-        .no-print { display: none !important; }
-        body { 
-          background-color: white !important; 
-          color: black !important; 
-          overflow: visible !important; 
-          position: static !important; 
+        .no-print,
+        aside,
+        nav { display: none !important; }
+
+        html, body, #root, .app-is-logged-in {
+          background-color: white !important;
+          color: black !important;
+          overflow: visible !important;
+          position: static !important;
           width: 100% !important;
           height: auto !important;
+          min-height: auto !important;
           margin: 0 !important;
           padding: 0 !important;
         }
-        #root { 
-          position: static !important; 
-          height: auto !important; 
-          overflow: visible !important; 
+
+        main {
+          overflow: visible !important;
+          height: auto !important;
+          padding: 0 !important;
+          margin: 0 !important;
         }
-        .printable-area { 
-          display: block !important; 
-          width: 100% !important; 
-          margin: 0 !important; 
-          padding: 0 !important; 
+
+        .h-screen,
+        .overflow-hidden,
+        .overflow-y-auto,
+        .overflow-x-auto {
+          height: auto !important;
+          max-height: none !important;
+          overflow: visible !important;
+        }
+
+        .printable-area {
+          display: block !important;
+          width: 100% !important;
+          margin: 0 !important;
+          padding: 12px !important;
           border: none !important;
           box-shadow: none !important;
           background: white !important;
         }
-        /* Hide everything except the printable area when printing */
-        body > *:not(#root), #root > *:not(.fixed) { display: none !important; }
-        .fixed.inset-0 { 
-          position: static !important; 
-          display: block !important; 
-          background: none !important; 
-          backdrop-filter: none !important; 
-          padding: 0 !important; 
+
+        /* When a modal voucher/challan is open, show it cleanly on the page */
+        .fixed.inset-0 {
+          position: static !important;
+          display: block !important;
+          background: white !important;
+          backdrop-filter: none !important;
+          padding: 0 !important;
           overflow: visible !important;
           z-index: auto !important;
         }
+
         .bg-white.rounded-\[50px\], .bg-white.rounded-\[40px\] { 
           border: none !important; 
           border-radius: 0 !important; 

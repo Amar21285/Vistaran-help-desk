@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react';
+import * as XLSX from 'xlsx';
+import { jsPDF } from 'jspdf';
 import { AmcCategory, AmcWarrantyReminder, AppNotification } from '../../types';
 import {
     AMC_CATEGORIES,
@@ -50,6 +52,8 @@ const AmcWarrantyPanel: React.FC<AmcWarrantyPanelProps> = ({
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingId, setEditingId] = useState<string | null>(null);
     const [form, setForm] = useState<Omit<AmcWarrantyReminder, 'id' | 'createdAt'>>(emptyForm());
+    const [isCustomCategory, setIsCustomCategory] = useState(false);
+    const [customCategory, setCustomCategory] = useState('');
     const [alertToast, setAlertToast] = useState<string | null>(null);
 
     const showToast = (msg: string) => {
@@ -103,12 +107,17 @@ const AmcWarrantyPanel: React.FC<AmcWarrantyPanelProps> = ({
 
     const openAddModal = (presetCategory?: AmcCategory) => {
         setEditingId(null);
+        setIsCustomCategory(false);
+        setCustomCategory('');
         setForm({ ...emptyForm(), ...(presetCategory ? { category: presetCategory } : {}) });
         setIsModalOpen(true);
     };
 
     const openEditModal = (item: AmcWarrantyReminder) => {
         setEditingId(item.id);
+        const isStandard = AMC_CATEGORIES.some(c => c.value === item.category);
+        setIsCustomCategory(!isStandard);
+        setCustomCategory(isStandard ? '' : String(item.category || ''));
         setForm({
             category: item.category,
             title: item.title,
@@ -128,20 +137,26 @@ const AmcWarrantyPanel: React.FC<AmcWarrantyPanelProps> = ({
 
     const handleSave = (e: React.FormEvent) => {
         e.preventDefault();
+        const finalCategory = isCustomCategory ? customCategory.trim() : String(form.category);
+        if (!finalCategory) {
+            alert('Please enter a custom category name.');
+            return;
+        }
         if (!form.title.trim() || !form.expiryDate) {
             alert('Please enter an item title and expiry date.');
             return;
         }
+        const payload = { ...form, category: finalCategory };
         const nowIso = new Date().toISOString();
         if (editingId) {
             setReminders(prev =>
-                prev.map(r => (r.id === editingId ? { ...r, ...form, updatedAt: nowIso } : r))
+                prev.map(r => (r.id === editingId ? { ...r, ...payload, updatedAt: nowIso } : r))
             );
             showToast('AMC / Warranty reminder updated.');
         } else {
             const newItem: AmcWarrantyReminder = {
                 id: `AMC-${Date.now()}`,
-                ...form,
+                ...payload,
                 createdAt: nowIso,
                 updatedAt: nowIso,
             };
@@ -187,6 +202,87 @@ const AmcWarrantyPanel: React.FC<AmcWarrantyPanelProps> = ({
         }
         onNotifyAdmin(freshAlerts);
         showToast(`${freshAlerts.length} Admin notification(s) sent to the bell icon!`);
+    };
+
+    const handleExportExcel = () => {
+        const rows = filteredReminders.map(r => ({
+            Category: r.category,
+            Title: r.title,
+            'Reference / Domain / Serial': r.referenceId || '',
+            Branch: r.branch || '',
+            Vendor: r.vendorName || '',
+            'Vendor Phone': r.vendorPhone || '',
+            'Start Date': r.startDate || '',
+            'Expiry Date': r.expiryDate,
+            'Days Left': getDaysUntilExpiry(r.expiryDate),
+            Status: getAmcStatus(r).toUpperCase(),
+            'Remind Before (Days)': r.remindDaysBefore || 30,
+            'Cost (INR)': r.cost || 0,
+            Notes: r.notes || '',
+        }));
+        const ws = XLSX.utils.json_to_sheet(rows);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'AMC & Warranty');
+        XLSX.writeFile(wb, `Vistaran_AMC_Warranty_Report_${new Date().toISOString().split('T')[0]}.xlsx`);
+    };
+
+    const handleExportPdf = () => {
+        const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+        const pageW = doc.internal.pageSize.getWidth();
+        doc.setFillColor(11, 31, 58);
+        doc.rect(0, 0, pageW, 56, 'F');
+        doc.setTextColor(255, 255, 255);
+        doc.setFontSize(16);
+        doc.setFont('helvetica', 'bold');
+        doc.text('VISTARAN HEALTH CARE SERVICES PVT LTD', 32, 26);
+        doc.setFontSize(10);
+        doc.setFont('helvetica', 'normal');
+        doc.text(`AMC & Warranty Reminder Report  |  Generated: ${new Date().toLocaleString('en-IN')}`, 32, 43);
+
+        let y = 80;
+        doc.setFillColor(241, 245, 249);
+        doc.rect(28, y - 14, pageW - 56, 22, 'F');
+        doc.setTextColor(15, 23, 42);
+        doc.setFontSize(8.5);
+        doc.setFont('helvetica', 'bold');
+        const cols = [
+            { label: 'Item / Title', x: 34 },
+            { label: 'Category', x: 185 },
+            { label: 'Branch / Ref', x: 315 },
+            { label: 'Vendor', x: 445 },
+            { label: 'Expiry Date', x: 565 },
+            { label: 'Status', x: 645 },
+            { label: 'Cost (INR)', x: 745 },
+        ];
+        cols.forEach(c => doc.text(c.label, c.x, y));
+        y += 18;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+
+        filteredReminders.forEach((r, idx) => {
+            if (y > doc.internal.pageSize.getHeight() - 40) {
+                doc.addPage();
+                y = 40;
+            }
+            if (idx % 2 === 1) {
+                doc.setFillColor(248, 250, 252);
+                doc.rect(28, y - 11, pageW - 56, 17, 'F');
+            }
+            const days = getDaysUntilExpiry(r.expiryDate);
+            const statusText = days < 0 ? `Expired (${Math.abs(days)}d)` : days === 0 ? 'Today' : `${days}d left`;
+            doc.text(String(r.title || '').slice(0, 28), 34, y);
+            doc.text(String(r.category || '').slice(0, 24), 185, y);
+            doc.text(String(r.branch || r.referenceId || '-').slice(0, 22), 315, y);
+            doc.text(String(r.vendorName || '-').slice(0, 20), 445, y);
+            doc.text(String(r.expiryDate || '-'), 565, y);
+            doc.text(statusText, 645, y);
+            doc.text(`Rs.${Number(r.cost || 0).toLocaleString('en-IN')}`, 745, y);
+            y += 18;
+        });
+
+        doc.setFont('helvetica', 'bold');
+        doc.text(`Total Records: ${filteredReminders.length}`, 34, y + 14);
+        doc.save(`Vistaran_AMC_Warranty_Report_${new Date().toISOString().split('T')[0]}.pdf`);
     };
 
     const handleExportCsv = () => {
@@ -262,11 +358,32 @@ const AmcWarrantyPanel: React.FC<AmcWarrantyPanelProps> = ({
                         </button>
                     )}
                     <button
+                        onClick={handleExportExcel}
+                        className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 transition shadow-sm"
+                    >
+                        <i className="fas fa-file-excel"></i>
+                        Excel
+                    </button>
+                    <button
+                        onClick={handleExportPdf}
+                        className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs flex items-center gap-1.5 transition shadow-sm"
+                    >
+                        <i className="fas fa-file-pdf"></i>
+                        PDF
+                    </button>
+                    <button
+                        onClick={() => window.print()}
+                        className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs flex items-center gap-1.5 transition border border-white/15"
+                    >
+                        <i className="fas fa-print"></i>
+                        Print
+                    </button>
+                    <button
                         onClick={handleExportCsv}
-                        className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs flex items-center gap-2 transition border border-white/15"
+                        className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs flex items-center gap-1.5 transition border border-white/15"
                     >
                         <i className="fas fa-file-csv"></i>
-                        Export CSV
+                        CSV
                     </button>
                     <button
                         onClick={() => openAddModal()}
@@ -363,7 +480,7 @@ const AmcWarrantyPanel: React.FC<AmcWarrantyPanelProps> = ({
             </div>
 
             {/* Table */}
-            <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 shadow-sm overflow-hidden">
+            <div className="printable-area bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 shadow-sm overflow-hidden">
                 {filteredReminders.length === 0 ? (
                     <div className="py-16 px-6 text-center">
                         <div className="w-16 h-16 mx-auto rounded-2xl bg-slate-100 dark:bg-slate-700 flex items-center justify-center mb-4">
@@ -518,14 +635,32 @@ const AmcWarrantyPanel: React.FC<AmcWarrantyPanelProps> = ({
                                 <div>
                                     <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Category *</label>
                                     <select
-                                        value={form.category}
-                                        onChange={e => setForm({ ...form, category: e.target.value as AmcCategory })}
+                                        value={isCustomCategory ? '__OTHER__' : form.category}
+                                        onChange={e => {
+                                            if (e.target.value === '__OTHER__') {
+                                                setIsCustomCategory(true);
+                                            } else {
+                                                setIsCustomCategory(false);
+                                                setForm({ ...form, category: e.target.value as AmcCategory });
+                                            }
+                                        }}
                                         className="w-full p-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-600 dark:bg-slate-700 outline-none focus:ring-2 focus:ring-blue-500"
                                     >
                                         {AMC_CATEGORIES.map(c => (
                                             <option key={c.value} value={c.value}>{c.value}</option>
                                         ))}
+                                        <option value="__OTHER__">Other (Custom)</option>
                                     </select>
+                                    {isCustomCategory && (
+                                        <input
+                                            type="text"
+                                            required
+                                            value={customCategory}
+                                            onChange={e => setCustomCategory(e.target.value)}
+                                            placeholder="Enter custom category (e.g., UPS AMC, Firewall)"
+                                            className="mt-2 w-full p-2.5 text-sm rounded-xl border border-blue-300 dark:border-blue-500 dark:bg-slate-700 outline-none focus:ring-2 focus:ring-blue-500"
+                                        />
+                                    )}
                                 </div>
                                 <div>
                                     <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Item / Title *</label>

@@ -60,8 +60,15 @@ export const AMC_CATEGORIES: {
     },
 ];
 
-export const getAmcCategoryMeta = (category: AmcCategory) =>
-    AMC_CATEGORIES.find(c => c.value === category) || AMC_CATEGORIES[0];
+export const getAmcCategoryMeta = (category: AmcCategory | string) =>
+    AMC_CATEGORIES.find(c => c.value === category) || {
+        value: category as AmcCategory,
+        shortLabel: category || 'Custom',
+        icon: 'fas fa-tag',
+        color: 'text-slate-600 dark:text-slate-300',
+        bg: 'bg-slate-100 dark:bg-slate-700/60',
+        ring: 'border-slate-200 dark:border-slate-600',
+    };
 
 /**
  * Returns integer days from today (local midnight) to expiryDate.

@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react';
+import * as XLSX from 'xlsx';
+import { jsPDF } from 'jspdf';
 import { MaintenanceFrequency, MaintenanceTask, Technician } from '../../types';
 import { getDaysUntilDate, getNextMaintenanceDueDate } from '../../utils/automation';
 
@@ -39,6 +41,8 @@ const PreventiveMaintenancePanel: React.FC<PreventiveMaintenancePanelProps> = ({
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingId, setEditingId] = useState<string | null>(null);
     const [form, setForm] = useState<Omit<MaintenanceTask, 'id' | 'createdAt'>>(emptyForm());
+    const [isCustomAssetType, setIsCustomAssetType] = useState(false);
+    const [customAssetType, setCustomAssetType] = useState('');
     const [toast, setToast] = useState<string | null>(null);
 
     const showToast = (msg: string) => {
@@ -78,12 +82,17 @@ const PreventiveMaintenancePanel: React.FC<PreventiveMaintenancePanelProps> = ({
 
     const openAdd = () => {
         setEditingId(null);
+        setIsCustomAssetType(false);
+        setCustomAssetType('');
         setForm(emptyForm());
         setIsModalOpen(true);
     };
 
     const openEdit = (t: MaintenanceTask) => {
         setEditingId(t.id);
+        const isStandard = ASSET_TYPES.includes(t.assetType);
+        setIsCustomAssetType(!isStandard);
+        setCustomAssetType(isStandard ? '' : t.assetType || '');
         setForm({
             title: t.title,
             assetType: t.assetType,
@@ -101,14 +110,20 @@ const PreventiveMaintenancePanel: React.FC<PreventiveMaintenancePanelProps> = ({
 
     const handleSave = (e: React.FormEvent) => {
         e.preventDefault();
+        const finalAssetType = isCustomAssetType ? customAssetType.trim() : form.assetType;
+        if (!finalAssetType) {
+            alert('Please enter a custom asset type.');
+            return;
+        }
         if (!form.title.trim() || !form.nextDueDate) return;
+        const payload = { ...form, assetType: finalAssetType };
         const nowIso = new Date().toISOString();
         if (editingId) {
-            setTasks(prev => prev.map(t => (t.id === editingId ? { ...t, ...form, updatedAt: nowIso } : t)));
+            setTasks(prev => prev.map(t => (t.id === editingId ? { ...t, ...payload, updatedAt: nowIso } : t)));
             showToast('Maintenance schedule updated.');
         } else {
             setTasks(prev => [
-                { id: `PM-${Date.now()}`, ...form, createdAt: nowIso, updatedAt: nowIso },
+                { id: `PM-${Date.now()}`, ...payload, createdAt: nowIso, updatedAt: nowIso },
                 ...prev,
             ]);
             showToast('Preventive maintenance task added.');
@@ -134,6 +149,83 @@ const PreventiveMaintenancePanel: React.FC<PreventiveMaintenancePanelProps> = ({
         if (!confirm(`Delete "${task.title}"?`)) return;
         setTasks(prev => prev.filter(t => t.id !== task.id));
         showToast('Schedule deleted.');
+    };
+
+    const handleExportExcel = () => {
+        const rows = filteredTasks.map(t => ({
+            Title: t.title,
+            'Asset Type': t.assetType,
+            Branch: t.branch || '',
+            Frequency: t.frequency,
+            'Assigned Tech': technicians.find(tc => tc.id === t.assignedTechId)?.name || 'Unassigned',
+            'Last Completed': t.lastCompletedDate || '',
+            'Next Due Date': t.nextDueDate,
+            'Days Left': getDaysUntilDate(t.nextDueDate),
+            Checklist: t.checklist || '',
+        }));
+        const ws = XLSX.utils.json_to_sheet(rows);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Maintenance Schedule');
+        XLSX.writeFile(wb, `Vistaran_Preventive_Maintenance_${new Date().toISOString().split('T')[0]}.xlsx`);
+    };
+
+    const handleExportPdf = () => {
+        const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+        const pageW = doc.internal.pageSize.getWidth();
+        doc.setFillColor(11, 31, 58);
+        doc.rect(0, 0, pageW, 56, 'F');
+        doc.setTextColor(255, 255, 255);
+        doc.setFontSize(16);
+        doc.setFont('helvetica', 'bold');
+        doc.text('VISTARAN HEALTH CARE SERVICES PVT LTD', 32, 26);
+        doc.setFontSize(10);
+        doc.setFont('helvetica', 'normal');
+        doc.text(`Preventive Maintenance Schedule Report  |  Generated: ${new Date().toLocaleString('en-IN')}`, 32, 43);
+
+        let y = 80;
+        doc.setFillColor(241, 245, 249);
+        doc.rect(28, y - 14, pageW - 56, 22, 'F');
+        doc.setTextColor(15, 23, 42);
+        doc.setFontSize(8.5);
+        doc.setFont('helvetica', 'bold');
+        [
+            { label: 'Task Title', x: 34 },
+            { label: 'Asset Type', x: 195 },
+            { label: 'Branch', x: 315 },
+            { label: 'Frequency', x: 420 },
+            { label: 'Assigned Tech', x: 500 },
+            { label: 'Next Due', x: 615 },
+            { label: 'Status', x: 705 },
+        ].forEach(c => doc.text(c.label, c.x, y));
+        y += 18;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+
+        filteredTasks.forEach((t, idx) => {
+            if (y > doc.internal.pageSize.getHeight() - 40) {
+                doc.addPage();
+                y = 40;
+            }
+            if (idx % 2 === 1) {
+                doc.setFillColor(248, 250, 252);
+                doc.rect(28, y - 11, pageW - 56, 17, 'F');
+            }
+            const days = getDaysUntilDate(t.nextDueDate);
+            const techName = technicians.find(tc => tc.id === t.assignedTechId)?.name || 'Unassigned';
+            const statusText = days < 0 ? `Overdue (${Math.abs(days)}d)` : days === 0 ? 'Due Today' : `${days}d left`;
+            doc.text(String(t.title || '').slice(0, 30), 34, y);
+            doc.text(String(t.assetType || '').slice(0, 20), 195, y);
+            doc.text(String(t.branch || '-').slice(0, 18), 315, y);
+            doc.text(String(t.frequency || ''), 420, y);
+            doc.text(String(techName).slice(0, 18), 500, y);
+            doc.text(String(t.nextDueDate || '-'), 615, y);
+            doc.text(statusText, 705, y);
+            y += 18;
+        });
+
+        doc.setFont('helvetica', 'bold');
+        doc.text(`Total Schedules: ${filteredTasks.length}`, 34, y + 14);
+        doc.save(`Vistaran_Preventive_Maintenance_${new Date().toISOString().split('T')[0]}.pdf`);
     };
 
     const handleExportCsv = () => {
@@ -183,9 +275,21 @@ const PreventiveMaintenancePanel: React.FC<PreventiveMaintenancePanelProps> = ({
                     </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2.5">
-                    <button onClick={handleExportCsv} className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs flex items-center gap-2 border border-white/15">
+                    <button onClick={handleExportExcel} className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm">
+                        <i className="fas fa-file-excel"></i>
+                        Excel
+                    </button>
+                    <button onClick={handleExportPdf} className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm">
+                        <i className="fas fa-file-pdf"></i>
+                        PDF
+                    </button>
+                    <button onClick={() => window.print()} className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs flex items-center gap-1.5 border border-white/15">
+                        <i className="fas fa-print"></i>
+                        Print
+                    </button>
+                    <button onClick={handleExportCsv} className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs flex items-center gap-1.5 border border-white/15">
                         <i className="fas fa-file-csv"></i>
-                        Export CSV
+                        CSV
                     </button>
                     <button onClick={openAdd} className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-2 shadow-md">
                         <i className="fas fa-plus"></i>
@@ -244,7 +348,7 @@ const PreventiveMaintenancePanel: React.FC<PreventiveMaintenancePanelProps> = ({
                 </div>
             </div>
 
-            <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 shadow-sm overflow-hidden">
+            <div className="printable-area bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-700 shadow-sm overflow-hidden">
                 {filteredTasks.length === 0 ? (
                     <div className="py-16 px-6 text-center">
                         <div className="w-16 h-16 mx-auto rounded-2xl bg-slate-100 dark:bg-slate-700 flex items-center justify-center mb-4">
@@ -364,14 +468,32 @@ const PreventiveMaintenancePanel: React.FC<PreventiveMaintenancePanelProps> = ({
                                 <div>
                                     <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Asset Type</label>
                                     <select
-                                        value={form.assetType}
-                                        onChange={e => setForm({ ...form, assetType: e.target.value })}
+                                        value={isCustomAssetType ? '__OTHER__' : form.assetType}
+                                        onChange={e => {
+                                            if (e.target.value === '__OTHER__') {
+                                                setIsCustomAssetType(true);
+                                            } else {
+                                                setIsCustomAssetType(false);
+                                                setForm({ ...form, assetType: e.target.value });
+                                            }
+                                        }}
                                         className="w-full p-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-600 dark:bg-slate-700 outline-none focus:ring-2 focus:ring-blue-500"
                                     >
                                         {ASSET_TYPES.map(t => (
                                             <option key={t} value={t}>{t}</option>
                                         ))}
+                                        <option value="__OTHER__">Other (Custom)</option>
                                     </select>
+                                    {isCustomAssetType && (
+                                        <input
+                                            type="text"
+                                            required
+                                            value={customAssetType}
+                                            onChange={e => setCustomAssetType(e.target.value)}
+                                            placeholder="Enter custom asset type (e.g., Biometric, AC)"
+                                            className="mt-2 w-full p-2.5 text-sm rounded-xl border border-blue-300 dark:border-blue-500 dark:bg-slate-700 outline-none focus:ring-2 focus:ring-blue-500"
+                                        />
+                                    )}
                                 </div>
                                 <div>
                                     <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Frequency</label>
