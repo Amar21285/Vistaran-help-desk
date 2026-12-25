@@ -8,6 +8,7 @@ import { logUserAction } from '../utils/auditLogger';
 import { jsPDF } from 'jspdf';
 import SalaryStructureModal from './SalaryStructureModal';
 import AttendanceImportModal from './modals/AttendanceImportModal';
+import { calculateWorkedHours, evaluateCheckInStatus, formatShiftBadge } from '../utils/shiftUtils';
 
 interface AttendanceManagementProps {
     users?: User[];
@@ -269,35 +270,42 @@ const AttendanceManagement: React.FC<AttendanceManagementProps> = ({ users = [],
         setIsPunching(true);
 
         if (isOutMode && todayRecord) {
-            // Updating existing record with Checkout info
+            // Updating existing record with Checkout info + automatic worked/OT hours
+            const checkOutIso = new Date().toISOString();
+            const workInfo = calculateWorkedHours(todayRecord.checkIn, checkOutIso, user.shiftHours || 9);
+            const otNote = workInfo.overtimeHours > 0 ? ` | Worked ${workInfo.label}` : ` | Worked ${workInfo.label}`;
             setAttendance(prev => prev.map(r => 
                 r.id === todayRecord.id 
                     ? { 
                         ...r, 
-                        checkOut: new Date().toISOString(), 
+                        checkOut: checkOutIso, 
                         checkOutPhoto: capturedPhoto, 
                         checkOutLocation: capturedLocation ? { lat: capturedLocation.lat, lng: capturedLocation.lng } : undefined,
                         checkOutLocationName: capturedLocationName || undefined,
-                        lastUpdated: new Date().toISOString()
+                        notes: `${r.notes || 'On Time'}${otNote}`,
+                        lastUpdated: checkOutIso
                     } 
                     : r
             ));
-            logUserAction(realUser || user, `Secure Selfie Check-Out: Logged departure successfully.`);
+            logUserAction(realUser || user, `Secure Selfie Check-Out: Logged departure (${workInfo.label}).`);
         } else {
-            // Create new In record
+            // Create new In record with automatic Late vs Full Time (Present) evaluation
+            const checkInIso = new Date().toISOString();
+            const evalResult = evaluateCheckInStatus(user, checkInIso);
             const newRecord: AttendanceRecord = { 
                 id: `ATT-${Date.now()}`, 
                 userId: user.id, 
                 userName: user.name, 
                 date: todayStr, 
-                checkIn: new Date().toISOString(), 
-                status: AttendanceStatus.PRESENT, 
+                checkIn: checkInIso, 
+                status: evalResult.status, 
+                notes: evalResult.note,
                 photo: capturedPhoto,
                 location: capturedLocation ? { lat: capturedLocation.lat, lng: capturedLocation.lng } : undefined,
                 locationName: capturedLocationName || undefined
             };
             setAttendance(prev => [newRecord, ...prev]);
-            logUserAction(realUser || user, `Secure Selfie Check-In: Logged arrival successfully.`);
+            logUserAction(realUser || user, `Secure Selfie Check-In: ${evalResult.status} (${evalResult.note}).`);
         }
 
         setIsPunching(false);
@@ -338,10 +346,19 @@ const AttendanceManagement: React.FC<AttendanceManagementProps> = ({ users = [],
         const newDate = formData.get('editDate') as string;
         const newInTime = formData.get('editInTime') as string;
         const newOutTime = formData.get('editOutTime') as string;
-        const newStatus = formData.get('editStatus') as AttendanceStatus;
+        let newStatus = formData.get('editStatus') as AttendanceStatus;
 
         const updatedCheckIn = new Date(`${newDate}T${newInTime}`).toISOString();
         const updatedCheckOut = newOutTime ? new Date(`${newDate}T${newOutTime}`).toISOString() : undefined;
+
+        const targetUser = users.find(u => u.id === editingRecord.userId);
+        const evalResult = evaluateCheckInStatus(targetUser, updatedCheckIn);
+        // Automatically mark Late or Present (Full Time) based on entered time unless Admin explicitly picked Absent/Leave/Holiday
+        if (newStatus === AttendanceStatus.PRESENT || newStatus === AttendanceStatus.LATE) {
+            newStatus = evalResult.status;
+        }
+        const workInfo = calculateWorkedHours(updatedCheckIn, updatedCheckOut, targetUser?.shiftHours || 9);
+        const computedNote = updatedCheckOut ? `${evalResult.note} | Worked ${workInfo.label}` : evalResult.note;
 
         setAttendance(prev => {
             const isNew = !prev.find(r => r.id === editingRecord.id);
@@ -355,7 +372,7 @@ const AttendanceManagement: React.FC<AttendanceManagementProps> = ({ users = [],
                     checkOut: updatedCheckOut,
                     status: newStatus,
                     lastUpdated: new Date().toISOString(),
-                    notes: 'Manual Admin Entry'
+                    notes: computedNote
                 };
                 return [newRecord, ...prev];
             }
@@ -369,7 +386,7 @@ const AttendanceManagement: React.FC<AttendanceManagementProps> = ({ users = [],
                         checkOut: updatedCheckOut,
                         status: newStatus, 
                         lastUpdated: new Date().toISOString(), 
-                        notes: r.notes === 'Admin Override' || r.notes === 'Manual Admin Entry' ? r.notes : 'Manual Modification'
+                        notes: computedNote
                     } 
                     : r
             );
@@ -1305,6 +1322,10 @@ const AttendanceManagement: React.FC<AttendanceManagementProps> = ({ users = [],
                                             <div className="flex-1 min-w-0">
                                                 <h4 className="font-black text-slate-800 dark:text-white uppercase tracking-tighter truncate leading-tight">{staff.name}</h4>
                                                 <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-1.5">{staff.department}</p>
+                                                <p className="text-[9px] font-bold text-blue-600 dark:text-blue-400 mt-1 flex items-center gap-1">
+                                                    <i className="fas fa-clock text-[8px]"></i>
+                                                    {formatShiftBadge(staff)}
+                                                </p>
                                             </div>
                                         </div>
                                         

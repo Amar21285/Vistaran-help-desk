@@ -19,6 +19,7 @@ const emptyForm = (): Omit<MaintenanceTask, 'id' | 'createdAt'> => {
     nextMonth.setMonth(nextMonth.getMonth() + 1);
     return {
         title: '',
+        quantity: 1,
         assetType: 'Computer / Laptop',
         branch: '',
         frequency: 'Monthly',
@@ -95,6 +96,7 @@ const PreventiveMaintenancePanel: React.FC<PreventiveMaintenancePanelProps> = ({
         setCustomAssetType(isStandard ? '' : t.assetType || '');
         setForm({
             title: t.title,
+            quantity: t.quantity || 1,
             assetType: t.assetType,
             branch: t.branch || '',
             frequency: t.frequency,
@@ -154,6 +156,7 @@ const PreventiveMaintenancePanel: React.FC<PreventiveMaintenancePanelProps> = ({
     const handleExportExcel = () => {
         const rows = filteredTasks.map(t => ({
             Title: t.title,
+            Qty: t.quantity || 1,
             'Asset Type': t.assetType,
             Branch: t.branch || '',
             Frequency: t.frequency,
@@ -213,7 +216,7 @@ const PreventiveMaintenancePanel: React.FC<PreventiveMaintenancePanelProps> = ({
             const days = getDaysUntilDate(t.nextDueDate);
             const techName = technicians.find(tc => tc.id === t.assignedTechId)?.name || 'Unassigned';
             const statusText = days < 0 ? `Overdue (${Math.abs(days)}d)` : days === 0 ? 'Due Today' : `${days}d left`;
-            doc.text(String(t.title || '').slice(0, 30), 34, y);
+            doc.text(String(t.title || '').slice(0, 26) + ((t.quantity || 1) > 1 ? ` (x${t.quantity})` : ''), 34, y);
             doc.text(String(t.assetType || '').slice(0, 20), 195, y);
             doc.text(String(t.branch || '-').slice(0, 18), 315, y);
             doc.text(String(t.frequency || ''), 420, y);
@@ -229,10 +232,10 @@ const PreventiveMaintenancePanel: React.FC<PreventiveMaintenancePanelProps> = ({
     };
 
     const handleExportCsv = () => {
-        const headers = ['Title', 'Asset Type', 'Branch', 'Frequency', 'Assigned Tech', 'Last Completed', 'Next Due Date', 'Days Left', 'Checklist'];
+        const headers = ['Title', 'Qty', 'Asset Type', 'Branch', 'Frequency', 'Assigned Tech', 'Last Completed', 'Next Due Date', 'Days Left', 'Checklist'];
         const rows = filteredTasks.map(t => {
             const techName = technicians.find(tc => tc.id === t.assignedTechId)?.name || 'Unassigned';
-            return [t.title, t.assetType, t.branch || '', t.frequency, techName, t.lastCompletedDate || '', t.nextDueDate, getDaysUntilDate(t.nextDueDate), t.checklist || '']
+            return [t.title, t.quantity || 1, t.assetType, t.branch || '', t.frequency, techName, t.lastCompletedDate || '', t.nextDueDate, getDaysUntilDate(t.nextDueDate), t.checklist || '']
                 .map(v => `"${String(v).replace(/"/g, '""')}"`)
                 .join(',');
         });
@@ -392,7 +395,12 @@ const PreventiveMaintenancePanel: React.FC<PreventiveMaintenancePanelProps> = ({
                                     return (
                                         <tr key={task.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-700/40 transition">
                                             <td className="py-3.5 px-4">
-                                                <p className="font-bold text-slate-800 dark:text-white">{task.title}</p>
+                                                <p className="font-bold text-slate-800 dark:text-white flex items-center gap-1.5 flex-wrap">
+                                                    <span>{task.title}</span>
+                                                    <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-[10px] font-black text-slate-600 dark:text-slate-300">
+                                                        Qty: {task.quantity || 1}
+                                                    </span>
+                                                </p>
                                                 <p className="text-[11px] text-slate-500">{task.assetType}</p>
                                             </td>
                                             <td className="py-3.5 px-4 font-semibold text-slate-700 dark:text-slate-200">{task.branch || '—'}</td>
@@ -494,6 +502,17 @@ const PreventiveMaintenancePanel: React.FC<PreventiveMaintenancePanelProps> = ({
                                             className="mt-2 w-full p-2.5 text-sm rounded-xl border border-blue-300 dark:border-blue-500 dark:bg-slate-700 outline-none focus:ring-2 focus:ring-blue-500"
                                         />
                                     )}
+                                </div>
+                                <div>
+                                    <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Quantity (QTY) *</label>
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        required
+                                        value={form.quantity || 1}
+                                        onChange={e => setForm({ ...form, quantity: Math.max(1, Number(e.target.value) || 1) })}
+                                        className="w-full p-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-600 dark:bg-slate-700 outline-none focus:ring-2 focus:ring-blue-500"
+                                    />
                                 </div>
                                 <div>
                                     <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Frequency</label>

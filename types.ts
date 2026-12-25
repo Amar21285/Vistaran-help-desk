@@ -54,6 +54,11 @@ export interface User {
     bloodGroup?: string;
     accessLevel?: string;
     emergencyContact?: string;
+    shiftStart?: string; // HH:mm (e.g. "09:00", "20:00")
+    shiftEnd?: string;   // HH:mm (e.g. "17:00", "19:00", "08:00")
+    shiftHours?: number; // e.g. 8, 10, 12
+    shiftType?: 'Day' | 'Night' | 'Day/Night';
+    graceMinutes?: number; // default 15
 }
 
 export enum TicketStatus {
@@ -510,6 +515,7 @@ export interface AmcWarrantyReminder {
     id: string;
     category: AmcCategory | string;
     title: string;
+    quantity?: number; // default 1
     referenceId?: string; // Serial No / Asset Tag / Domain name
     branch?: string;
     vendorName?: string;
@@ -529,6 +535,7 @@ export type MaintenanceFrequency = 'Monthly' | 'Quarterly' | 'Half-Yearly' | 'Ye
 export interface MaintenanceTask {
     id: string;
     title: string;
+    quantity?: number; // default 1
     assetType: string; // Computer, Printer, CCTV, Server, Network, UPS
     branch?: string;
     frequency: MaintenanceFrequency;

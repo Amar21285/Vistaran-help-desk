@@ -27,6 +27,7 @@ const emptyForm = (): Omit<AmcWarrantyReminder, 'id' | 'createdAt'> => {
     return {
         category: AmcCategory.CCTV_AMC,
         title: '',
+        quantity: 1,
         referenceId: '',
         branch: '',
         vendorName: '',
@@ -121,6 +122,7 @@ const AmcWarrantyPanel: React.FC<AmcWarrantyPanelProps> = ({
         setForm({
             category: item.category,
             title: item.title,
+            quantity: item.quantity || 1,
             referenceId: item.referenceId || '',
             branch: item.branch || '',
             vendorName: item.vendorName || '',
@@ -208,6 +210,7 @@ const AmcWarrantyPanel: React.FC<AmcWarrantyPanelProps> = ({
         const rows = filteredReminders.map(r => ({
             Category: r.category,
             Title: r.title,
+            Qty: r.quantity || 1,
             'Reference / Domain / Serial': r.referenceId || '',
             Branch: r.branch || '',
             Vendor: r.vendorName || '',
@@ -270,7 +273,7 @@ const AmcWarrantyPanel: React.FC<AmcWarrantyPanelProps> = ({
             }
             const days = getDaysUntilExpiry(r.expiryDate);
             const statusText = days < 0 ? `Expired (${Math.abs(days)}d)` : days === 0 ? 'Today' : `${days}d left`;
-            doc.text(String(r.title || '').slice(0, 28), 34, y);
+            doc.text(String(r.title || '').slice(0, 24) + ((r.quantity || 1) > 1 ? ` (x${r.quantity})` : ''), 34, y);
             doc.text(String(r.category || '').slice(0, 24), 185, y);
             doc.text(String(r.branch || r.referenceId || '-').slice(0, 22), 315, y);
             doc.text(String(r.vendorName || '-').slice(0, 20), 445, y);
@@ -286,13 +289,14 @@ const AmcWarrantyPanel: React.FC<AmcWarrantyPanelProps> = ({
     };
 
     const handleExportCsv = () => {
-        const headers = ['Category', 'Title', 'Reference/Domain/Serial', 'Branch', 'Vendor', 'Vendor Phone', 'Start Date', 'Expiry Date', 'Days Left', 'Status', 'Remind Before (Days)', 'Cost (INR)', 'Notes'];
+        const headers = ['Category', 'Title', 'Qty', 'Reference/Domain/Serial', 'Branch', 'Vendor', 'Vendor Phone', 'Start Date', 'Expiry Date', 'Days Left', 'Status', 'Remind Before (Days)', 'Cost (INR)', 'Notes'];
         const rows = filteredReminders.map(r => {
             const days = getDaysUntilExpiry(r.expiryDate);
             const st = getAmcStatus(r).toUpperCase();
             return [
                 r.category,
                 r.title,
+                r.quantity || 1,
                 r.referenceId || '',
                 r.branch || '',
                 r.vendorName || '',
@@ -542,7 +546,12 @@ const AmcWarrantyPanel: React.FC<AmcWarrantyPanelProps> = ({
                                                         <i className={`${meta.icon} ${meta.color}`}></i>
                                                     </div>
                                                     <div>
-                                                        <p className="font-bold text-slate-800 dark:text-white">{item.title}</p>
+                                                        <p className="font-bold text-slate-800 dark:text-white flex items-center gap-1.5 flex-wrap">
+                                                            <span>{item.title}</span>
+                                                            <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-[10px] font-black text-slate-600 dark:text-slate-300">
+                                                                Qty: {item.quantity || 1}
+                                                            </span>
+                                                        </p>
                                                         <p className="text-[11px] text-slate-500 dark:text-slate-400">{item.category}</p>
                                                     </div>
                                                 </div>
@@ -670,6 +679,17 @@ const AmcWarrantyPanel: React.FC<AmcWarrantyPanelProps> = ({
                                         value={form.title}
                                         onChange={e => setForm({ ...form, title: e.target.value })}
                                         placeholder="e.g., Head Office CCTV DVR"
+                                        className="w-full p-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-600 dark:bg-slate-700 outline-none focus:ring-2 focus:ring-blue-500"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Quantity (QTY) *</label>
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        required
+                                        value={form.quantity || 1}
+                                        onChange={e => setForm({ ...form, quantity: Math.max(1, Number(e.target.value) || 1) })}
                                         className="w-full p-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-600 dark:bg-slate-700 outline-none focus:ring-2 focus:ring-blue-500"
                                     />
                                 </div>
