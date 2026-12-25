@@ -1,1 +1,22 @@
-[]
+[
+  { "id": "SYM-IT-01", "name": "Desktop / Laptop", "department": "IT" },
+  { "id": "SYM-IT-02", "name": "Hardware", "department": "IT" },
+  { "id": "SYM-IT-03", "name": "Software", "department": "IT" },
+  { "id": "SYM-IT-04", "name": "Network / Internet", "department": "IT" },
+  { "id": "SYM-IT-05", "name": "Printer / Scanner", "department": "IT" },
+  { "id": "SYM-IT-06", "name": "Email / Outlook", "department": "IT" },
+  { "id": "SYM-IT-07", "name": "Server", "department": "IT" },
+  { "id": "SYM-IT-08", "name": "Wi-Fi", "department": "IT" },
+  { "id": "SYM-IT-09", "name": "LAN / WAN", "department": "IT" },
+  { "id": "SYM-IT-10", "name": "Antivirus / Security", "department": "IT" },
+  { "id": "SYM-IT-11", "name": "CCTV", "department": "IT" },
+  { "id": "SYM-IT-12", "name": "Biometric", "department": "IT" },
+  { "id": "SYM-IT-13", "name": "Keyboard / Mouse", "department": "IT" },
+  { "id": "SYM-IT-14", "name": "Monitor", "department": "IT" },
+  { "id": "SYM-IT-15", "name": "Data Backup / Recovery", "department": "IT" },
+  { "id": "SYM-IT-16", "name": "Application Support", "department": "IT" },
+  { "id": "SYM-IT-17", "name": "User Account / Login", "department": "IT" },
+  { "id": "SYM-IT-18", "name": "IT Access / Permission", "department": "IT" },
+  { "id": "SYM-IT-19", "name": "Website / Portal", "department": "IT" },
+  { "id": "SYM-IT-20", "name": "Other IT Issues", "department": "IT" }
+]

@@ -5,7 +5,7 @@
     "description": "System not working",
     "department": "IT",
     "priority": "Medium",
-    "symptomId": ""
+    "symptomId": "SYM-IT-02"
   },
   {
     "id": "TPL1771922042645",
@@ -13,7 +13,7 @@
     "description": "Software error",
     "department": "IT",
     "priority": "Medium",
-    "symptomId": ""
+    "symptomId": "SYM-IT-03"
   },
   {
     "id": "TPL1771922107896",
@@ -21,7 +21,7 @@
     "description": "Internet issue",
     "department": "IT",
     "priority": "Medium",
-    "symptomId": ""
+    "symptomId": "SYM-IT-04"
   },
   {
     "id": "TPL1771922172677",
@@ -29,15 +29,15 @@
     "description": "Email configuration",
     "department": "IT",
     "priority": "Medium",
-    "symptomId": ""
+    "symptomId": "SYM-IT-06"
   },
   {
     "id": "TPL1771922278248",
     "title": "Server",
     "description": "Server Not working",
     "department": "IT",
-    "priority": "Medium",
-    "symptomId": ""
+    "priority": "High",
+    "symptomId": "SYM-IT-07"
   },
   {
     "id": "TPL1771922303179",
@@ -45,7 +45,7 @@
     "description": "Printer problem",
     "department": "IT",
     "priority": "Medium",
-    "symptomId": ""
+    "symptomId": "SYM-IT-05"
   },
   {
     "id": "TPL1771922449616",
@@ -53,6 +53,86 @@
     "description": "Other",
     "department": "IT",
     "priority": "Medium",
-    "symptomId": ""
+    "symptomId": "SYM-IT-20"
+  },
+  {
+    "id": "TPL-IT-01",
+    "title": "Desktop Not Working",
+    "description": "My desktop is not working. Please check.",
+    "department": "IT",
+    "priority": "High",
+    "symptomId": "SYM-IT-01"
+  },
+  {
+    "id": "TPL-IT-02",
+    "title": "Laptop Issue",
+    "description": "My laptop is facing technical issues.",
+    "department": "IT",
+    "priority": "High",
+    "symptomId": "SYM-IT-01"
+  },
+  {
+    "id": "TPL-IT-03",
+    "title": "Internet Issue",
+    "description": "Internet connectivity is not available.",
+    "department": "IT",
+    "priority": "High",
+    "symptomId": "SYM-IT-04"
+  },
+  {
+    "id": "TPL-IT-04",
+    "title": "Printer Issue",
+    "description": "Printer is not printing documents.",
+    "department": "IT",
+    "priority": "Medium",
+    "symptomId": "SYM-IT-05"
+  },
+  {
+    "id": "TPL-IT-05",
+    "title": "Email Issue",
+    "description": "Unable to send or receive emails.",
+    "department": "IT",
+    "priority": "Medium",
+    "symptomId": "SYM-IT-06"
+  },
+  {
+    "id": "TPL-IT-06",
+    "title": "Software Installation",
+    "description": "Software installation is required.",
+    "department": "IT",
+    "priority": "Medium",
+    "symptomId": "SYM-IT-03"
+  },
+  {
+    "id": "TPL-IT-07",
+    "title": "Password Reset",
+    "description": "I need to reset my account password.",
+    "department": "IT",
+    "priority": "Medium",
+    "symptomId": "SYM-IT-17"
+  },
+  {
+    "id": "TPL-IT-08",
+    "title": "Keyboard / Mouse Issue",
+    "description": "Keyboard or mouse is not working.",
+    "department": "IT",
+    "priority": "Low",
+    "symptomId": "SYM-IT-13"
+  },
+  {
+    "id": "TPL-IT-09",
+    "title": "Monitor Issue",
+    "description": "Monitor display is not working properly.",
+    "department": "IT",
+    "priority": "Medium",
+    "symptomId": "SYM-IT-14"
+  },
+  {
+    "id": "TPL-IT-10",
+    "title": "New Employee IT Setup",
+    "description": "New employee requires IT equipment and account setup.",
+    "department": "IT",
+    "priority": "Medium",
+    "symptomId": "SYM-IT-18"
   }
 ]

@@ -22,11 +22,34 @@ interface CreateTicketProps {
     departments: string[];
 }
 
+const IT_ISSUE_TYPES = [
+    'Not Working',
+    'Slow Performance',
+    'Installation Required',
+    'Configuration Required',
+    'Login Problem',
+    'Password Reset',
+    'Internet Not Working',
+    'Connectivity Issue',
+    'Error Message',
+    'Hardware Damaged',
+    'Replacement Required',
+    'Access Denied',
+    'Software Crash',
+    'Update Required',
+    'Data Not Available',
+    'Permission Required',
+    'New Setup Required',
+    'Maintenance Required',
+    'Other',
+];
+
 const CreateTicket: React.FC<CreateTicketProps> = ({ symptoms, setTickets, setCurrentView, setInfoModalContent, templates, departments }) => {
     const { user } = useAuth();
     const { notificationSettings, emailjsServiceId, emailjsPublicKey, emailTemplates } = useSettings();
     const [department, setDepartment] = useState<string>(user?.department || departments[0] || '');
     const [symptomId, setSymptomId] = useState('');
+    const [issueType, setIssueType] = useState('');
     const [customSymptom, setCustomSymptom] = useState('');
     const [isCustomSymptom, setIsCustomSymptom] = useState(false);
     const [priority, setPriority] = useState<Priority>(Priority.MEDIUM);
@@ -200,7 +223,13 @@ const CreateTicket: React.FC<CreateTicketProps> = ({ symptoms, setTickets, setCu
             department,
             symptomId: finalSymptomId,
             priority,
-            description: isCustomSymptom ? `[Custom Issue: ${customSymptom}]\n\n${description}` : description,
+            description: [
+                isCustomSymptom ? `[Custom Issue: ${customSymptom}]` : '',
+                issueType ? `[Issue Type: ${issueType}]` : '',
+                description,
+            ]
+                .filter(Boolean)
+                .join('\n'),
             cc,
             status: autoAssignedTechId ? TicketStatus.IN_PROGRESS : TicketStatus.OPEN,
             dateCreated: new Date().toISOString(),
@@ -310,19 +339,34 @@ const CreateTicket: React.FC<CreateTicketProps> = ({ symptoms, setTickets, setCu
                                 </div>
                             </div>
 
-                            <div>
-                                <label className="block text-[10px] font-black uppercase text-slate-400 mb-2 tracking-widest">Issue Type</label>
-                                <select 
-                                    value={isCustomSymptom ? 'OTHER_CUSTOM' : symptomId} 
-                                    onChange={handleSymptomSelect} 
-                                    required 
-                                    className="w-full p-4 border-2 border-slate-100 dark:border-slate-700 rounded-2xl bg-slate-50 dark:bg-slate-900 font-bold text-sm focus:ring-4 focus:ring-primary/10 focus:border-primary outline-none transition-all shadow-inner"
-                                >
-                                    <option value="">-- Choose issue category --</option>
-                                    {filteredSymptoms.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                                    <option value="OTHER_CUSTOM" className="text-primary font-black uppercase tracking-widest">➕ Other / Custom Issue...</option>
-                                </select>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block text-[10px] font-black uppercase text-slate-400 mb-2 tracking-widest">IT Category / Issue Category</label>
+                                    <select 
+                                        value={isCustomSymptom ? 'OTHER_CUSTOM' : symptomId} 
+                                        onChange={handleSymptomSelect} 
+                                        required 
+                                        className="w-full p-4 border-2 border-slate-100 dark:border-slate-700 rounded-2xl bg-slate-50 dark:bg-slate-900 font-bold text-sm focus:ring-4 focus:ring-primary/10 focus:border-primary outline-none transition-all shadow-inner"
+                                    >
+                                        <option value="">-- Choose category --</option>
+                                        {filteredSymptoms.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                                        <option value="OTHER_CUSTOM" className="text-primary font-black uppercase tracking-widest">➕ Other / Custom Issue...</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-[10px] font-black uppercase text-slate-400 mb-2 tracking-widest">Issue Type</label>
+                                    <select
+                                        value={issueType}
+                                        onChange={e => setIssueType(e.target.value)}
+                                        className="w-full p-4 border-2 border-slate-100 dark:border-slate-700 rounded-2xl bg-slate-50 dark:bg-slate-900 font-bold text-sm focus:ring-4 focus:ring-primary/10 focus:border-primary outline-none transition-all shadow-inner"
+                                    >
+                                        <option value="">-- Select issue type --</option>
+                                        {IT_ISSUE_TYPES.map(type => <option key={type} value={type}>{type}</option>)}
+                                    </select>
+                                </div>
+                            </div>
 
+                            <div>
                                 {isCustomSymptom && (
                                     <div className="mt-4 animate-in fade-in slide-in-from-top-2">
                                         <label className="block text-[10px] font-black uppercase text-primary mb-2 tracking-widest">Define Custom Issue Name *</label>
